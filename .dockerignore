@@ -1,0 +1,14 @@
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+.git
+.github
+docs
+**/test-results
+**/playwright-report
+.env
+**/.env
+**/.env.*
+!**/.env.example
+docker/.env

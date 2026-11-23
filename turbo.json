@@ -1,32 +1,23 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalDependencies": ["**/.env"],
+  "globalDependencies": ["eslint.config.ts", "pnpm-lock.yaml", ".nvmrc"],
   "tasks": {
-    "dev": {
-      "cache": false,
-      "persistent": true
-    },
+    "dev": { "cache": false, "persistent": true },
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "! .next/cache/**", "dist/**"]
+      "outputs": [".next/**", "!.next/cache/**", "dist/**", "public/sw.js"]
     },
-    "lint": {
-      "dependsOn": []
+    "lint": { "dependsOn": ["^lint"] },
+    "typecheck": {},
+    "test": {},
+    "test:e2e": { "dependsOn": ["build"], "cache": false },
+    "//#prettier:check": {
+      "inputs": [
+        "**/*.{ts,tsx,json,md,yml,yaml,css}",
+        ".prettierrc.json",
+        ".prettierignore"
+      ]
     },
-    "typecheck": {
-      "dependsOn": []
-    },
-    "test": {
-      "dependsOn": []
-    },
-    "test:e2e": {
-      "dependsOn": ["build"]
-    },
-    "format": {
-      "dependsOn": []
-    },
-    "format:check": {
-      "dependsOn": []
-    }
+    "//#prettier:write": { "cache": false }
   }
 }

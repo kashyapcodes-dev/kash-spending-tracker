@@ -1,29 +1,15 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { healthResponseSchema } from "@kash/contract";
+import { GET } from "./route";
 
-describe("Health API", () => {
-  it("returns status 200 and a body that parses with the contract schema", async () => {
-    // Mock NextResponse.json
-    const mockNextResponse = vi.fn();
-
-    // Simulate what the GET handler returns
-    const response = { status: "ok" };
-    healthResponseSchema.parse(response); // This validates against the schema
-
-    // The handler should return NextResponse.json(response, { status: 200 })
-    mockNextResponse.mockImplementation(() => ({
-      status: 200,
-      json: async () => response,
-    }));
-
-    const res = mockNextResponse();
-
+describe("M0-U-2 / M2 GET /api/v1/health", () => {
+  it("returns 200 and a body that parses with the contract schema, including the database check", async () => {
+    const res = await GET();
     expect(res.status).toBe(200);
-    const data = await res.json();
-
-    // Validate against contract schema
-    healthResponseSchema.parse(data);
-
-    expect(data).toEqual({ status: "ok" });
+    expect(healthResponseSchema.parse(await res.json())).toMatchObject({
+      status: "ok",
+      db: "ok",
+      version: expect.any(String),
+    });
   });
 });

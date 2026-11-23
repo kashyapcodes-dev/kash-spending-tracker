@@ -1,2 +1,2 @@
-// @kash/mcp - MCP server stub
-export const mcpVersion = "0.0.1";
+export { createKashMcpServer, MCP_TOOL_NAMES } from "./server";
+export const mcpVersion = "0.1.0";

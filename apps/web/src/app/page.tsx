@@ -1,23 +1,19 @@
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
-export function Home() {
+const REPO_URL = "https://github.com/kashyapcodes-dev/kash-spending-tracker";
+
+export default function HomePage() {
   return (
-    <main className="min-h-screen bg-background">
-      <div className="max-w-4xl mx-auto p-8">
-        <h1 className="text-3xl font-bold text-foreground mb-6">Kash</h1>
-        <p className="text-muted-foreground mb-8">
-          <Link
-            href="https://github.com/kashyap/kash-spending-tracker"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Kash Spending Tracker - Track your spending habits and manage your
-            finances.
-          </Link>
-        </p>
-        <Button>Get Started</Button>
-      </div>
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col items-start justify-center gap-4 p-8">
+      <h1 className="text-3xl font-bold">Kash</h1>
+      <p className="text-muted-foreground">
+        Open-source, self-hostable budgeting.
+      </p>
+      <Button asChild>
+        <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
+          View the source
+        </a>
+      </Button>
     </main>
   );
 }

@@ -1,3 +1,12 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# One version of each shared tool across the workspace (see ADR-0006).
+catalog:
+  "@types/node": ^22.15.31
+  eslint: ^9.23.0
+  prettier: ^3.6.2
+  typescript: ~5.8.3
+  vitest: ^3.2.7
+  zod: ^4.1.0

@@ -1,27 +1,18 @@
----
-name: Pull Request Template
-about: Use this template for pull requests
----
+## What and why
 
-## Description
+<!-- One logical change. Which milestone (M0 to M8)? Link the spec section. -->
 
-<!-- Describe the changes in this PR -->
+## Acceptance tests satisfied
 
-## Related Issue
+<!-- List the IDs from the spec, for example M1-AZ-1, M1-API-3. -->
 
-<!-- Link to related issue (if applicable) -->
-
-## Testing
-
-<!-- Describe how you tested these changes -->
-
-## Screenshots
-
-<!-- If applicable, add screenshots -->
+- [ ]
 
 ## Checklist
 
-- [ ] Code follows project conventions
-- [ ] Tests have been added/updated
-- [ ] Documentation has been updated
-- [ ] No sensitive information exposed
+- [ ] `pnpm lint`, `pnpm typecheck` and `pnpm test` pass locally
+- [ ] New endpoints have contract schemas, authz tests and an entry in the spec
+- [ ] Schema changes include a generated migration
+- [ ] Spec updated if implementation showed it was wrong
+- [ ] Devlog entry written (including what the agent got wrong)
+- [ ] I agree to license this contribution under AGPL-3.0

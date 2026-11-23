@@ -20,3 +20,11 @@ coverage/
 # OS files
 .DS_Store
 Thumbs.db
+
+pnpm-lock.yaml
+next-env.d.ts
+playwright-report/
+test-results/
+.turbo/
+LICENSE
+apps/web/public/sw.js

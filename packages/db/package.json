@@ -3,18 +3,30 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema/index.ts",
+    "./migrate": "./src/migrate.ts"
+  },
   "scripts": {
-    "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "format": "prettier --write \"src/**/*.{ts,tsx,json,md}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,json,md}\""
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/migrate-cli.ts"
   },
   "devDependencies": {
-    "@types/node": "^22.15.31",
-    "eslint": "^9.0.0",
-    "typescript": "~5.8.0",
-    "vitest": "*",
-    "prettier": "^3.3.3"
+    "@kash/config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "drizzle-kit": "^0.31.11",
+    "@types/pg": "^8.15.0",
+    "tsx": "^4.19.2"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.16.0"
   }
 }

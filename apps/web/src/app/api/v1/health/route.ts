@@ -1,11 +1,9 @@
-import { NextResponse } from "next/server";
-import { healthResponseSchema } from "@kash/contract";
+import { checkHealth } from "@/server/health";
 
-export function GET() {
-  const response = { status: "ok" };
+export const dynamic = "force-dynamic";
 
-  // Validate response against contract schema
-  healthResponseSchema.parse(response);
-
-  return NextResponse.json(response, { status: 200 });
+// Public: reports only status, database up/down and version.
+export async function GET() {
+  const { status, body } = await checkHealth();
+  return Response.json(body, { status });
 }

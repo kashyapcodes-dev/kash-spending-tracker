@@ -6,7 +6,7 @@ Kash is being built in public for [kashyap.codes](https://kashyap.codes). The pr
 
 ## Status
 
-**Pre-M0.** This repo currently contains the specs, the architecture decision records and the devlog. There is no application code yet. The first implementation milestone is [M0](docs/specs/M0/SPEC.md).
+**M0, M1 and M2 implemented.** Sign up, budgets, categories, expenses, incomes, CSV import, dashboard and compare report, all behind a tested authz layer, and a Docker image you can self-host ([docs/self-hosting.md](docs/self-hosting.md)). Next: [M3](docs/specs/M3/SPEC.md).
 
 ## What it will be
 
@@ -32,6 +32,7 @@ Each milestone has one spec and one episode.
 | M6        | Widgets and dashboards                               | [SPEC](docs/specs/M6/SPEC.md) |
 | M7        | AI agent and MCP server                              | [SPEC](docs/specs/M7/SPEC.md) |
 | M8        | Hosted mode (before billing)                         | [SPEC](docs/specs/M8/SPEC.md) |
+| M9        | Security hardening (post-M7 audit)                   | [SPEC](docs/specs/M9/SPEC.md) |
 
 ## Documentation
 

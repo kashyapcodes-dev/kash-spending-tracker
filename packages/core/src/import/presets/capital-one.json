@@ -1,0 +1,19 @@
+{
+  "id": "capital-one",
+  "name": "Capital One card",
+  "institution": "Capital One",
+  "mapping": {
+    "version": 1,
+    "hasHeader": true,
+    "delimiter": ",",
+    "columns": {
+      "date": "Transaction Date",
+      "name": "Description",
+      "debit": "Debit",
+      "credit": "Credit"
+    },
+    "dateFormat": "yyyy-MM-dd",
+    "amountSign": "positive_is_expense",
+    "importIncome": false
+  }
+}

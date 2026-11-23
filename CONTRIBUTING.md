@@ -1,64 +1,35 @@
-# Contributing to Kash Spending Tracker
+# Contributing to Kash
 
-Thank you for your interest in contributing!
+Kash is AGPL-3.0. By contributing you agree your work is licensed under the same terms.
 
-## Getting Started
+## How work is done
 
-1. Fork the repository
-2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/kash-spending-tracker.git`
-3. Install dependencies: `pnpm install`
-4. Run development server: `pnpm dev`
+Read [CLAUDE.md](CLAUDE.md); it applies to humans and agents.
 
-## Development Workflow
+- **Specs.** Every change belongs to a milestone in [`docs/specs`](docs/specs/README.md). The acceptance tests in the spec define done. If a spec is wrong, fix it in the same pull request.
+- **ADRs.** A choice a future contributor would have to rediscover gets a numbered file in [`docs/adr`](docs/adr/0000-template.md). Accepted ADRs are superseded, never edited. [ADR-0001](docs/adr/0001-foundational-decisions.md) decisions are not reopened by a pull request; open an issue.
+- **Devlog.** Each working session adds an entry in [`docs/devlog`](docs/devlog/0000-template.md): prompts, decisions, and what the agent got wrong.
 
-### Branching
+## Setup
 
-- Use descriptive branch names: `feat/feature-name`, `fix/bug-fix-description`
-- Create a feature branch from main
-- Submit a pull request when ready
+```
+nvm use            # Node 24
+corepack enable
+pnpm install
+pnpm --filter @kash/web exec playwright install chromium
+pnpm dev
+```
 
-### Code Style
+## Before you open a pull request
 
-- TypeScript with strict mode enabled
-- Prettier for formatting (see `.prettierrc`)
-- ESLint for linting (see `eslint.config.js`)
-- Follow existing code patterns in the codebase
+```
+pnpm check:repo && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e
+```
 
-### Testing
+- One logical change per pull request. List the acceptance tests it satisfies.
+- Conventional commits with the milestone as scope: `feat(m1): add transaction CRUD`.
+- New endpoints need contract schemas and authz tests.
 
-- Write tests before or alongside code changes
-- Run tests with: `pnpm test`
-- E2E tests with Playwright: `pnpm test:e2e`
+## Adding a CSV preset for your bank
 
-## Commit Messages
-
-Follow conventional commits:
-
-- `feat:` - New features
-- `fix:` - Bug fixes
-- `chore:` - Maintenance tasks
-- `docs:` - Documentation changes
-
-Example: `feat(m0): add budget tracking feature`
-
-## Pull Requests
-
-1. Ensure all tests pass
-2. Update documentation if needed
-3. Provide clear description of changes
-4. Reference related issues
-5. Request review from maintainers
-
-## Code Review
-
-Reviewers will check for:
-
-- Correctness and functionality
-- Code quality and style
-- Test coverage
-- Security implications
-- Documentation updates
-
-## Questions?
-
-Feel free to open an issue or discussion for questions about the project.
+Presets live in `packages/core/src/import/presets/` as one JSON file per bank: `id`, `name`, `institution` and a `mapping` (see `chase-card.json`). Add a fixture CSV with fake data in `presets/fixtures/`, import the file in `presets/index.ts`, and add a case to `mapping.test.ts`. A preset is recognised when the file's header matches its mapped columns.

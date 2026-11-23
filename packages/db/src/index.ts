@@ -1,2 +1,2 @@
-// @kash/db - database layer stubs
-export const dbVersion = "0.0.1";
+export * from "./client";
+export * as schema from "./schema";

@@ -1,0 +1,14 @@
+{
+  "id": "generic-single-amount",
+  "name": "Single amount column (positive is expense)",
+  "institution": null,
+  "mapping": {
+    "version": 1,
+    "hasHeader": true,
+    "delimiter": ",",
+    "columns": { "date": "Date", "name": "Description", "amount": "Amount" },
+    "dateFormat": "auto",
+    "amountSign": "positive_is_expense",
+    "importIncome": false
+  }
+}

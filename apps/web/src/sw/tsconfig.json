@@ -1,0 +1,10 @@
+{
+  "extends": "../../../../packages/config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "WebWorker"],
+    "types": [],
+    "noEmit": true,
+    "allowJs": false
+  },
+  "include": ["./*.ts"]
+}

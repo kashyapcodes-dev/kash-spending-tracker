@@ -1,15 +1,14 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import { healthResponseSchema } from "./index";
 
-describe("healthResponseSchema", () => {
-  it("parses valid response with status 'ok'", () => {
-    const validData = { status: "ok" };
-    const result = healthResponseSchema.parse(validData);
-    expect(result).toEqual({ status: "ok" });
+describe("M0-U-1 healthResponseSchema", () => {
+  it("parses { status: 'ok' }", () => {
+    expect(healthResponseSchema.parse({ status: "ok" })).toEqual({
+      status: "ok",
+    });
   });
 
-  it("rejects invalid response with status 1", () => {
-    const invalidData = { status: 1 };
-    expect(() => healthResponseSchema.parse(invalidData)).toThrow();
+  it("rejects { status: 1 }", () => {
+    expect(healthResponseSchema.safeParse({ status: 1 }).success).toBe(false);
   });
 });

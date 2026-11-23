@@ -1,8 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": {
-    "moduleResolution": "bundler",
-    "noEmit": false
-  },
-  "include": ["src/**/*"]
+  "compilerOptions": { "types": ["node"] },
+  "include": ["src/**/*", "*.ts", "../../eslint.config.ts"]
 }

@@ -1,11 +1,7 @@
 import { defineConfig } from "vitest/config";
+import { baseTestConfig } from "./vitest.base";
 
-const config = defineConfig({
-  test: {
-    globals: true,
-    environment: "node",
-    include: ["src/**/*.test.ts"],
-  },
+// ESLint-rule tests boot a full ESLint instance, so allow more time.
+export default defineConfig({
+  test: { ...baseTestConfig, testTimeout: 30_000 },
 });
-
-export { config };

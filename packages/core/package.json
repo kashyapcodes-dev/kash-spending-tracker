@@ -3,17 +3,32 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./money": "./src/money.ts",
+    "./dates": "./src/dates.ts",
+    "./csv-mapping": "./src/import/mapping.ts"
+  },
   "scripts": {
-    "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run",
-    "format": "prettier --write \"src/**/*.{ts,tsx,json,md}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,json,md}\""
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run && TZ=Pacific/Kiritimati vitest run src/dates.test.ts src/dates-presets.test.ts && TZ=Pacific/Pago_Pago vitest run src/dates.test.ts src/dates-presets.test.ts"
   },
   "devDependencies": {
-    "@types/node": "^22.15.31",
-    "typescript": "*",
-    "vitest": "*",
-    "prettier": "^3.3.3"
+    "@kash/config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@types/pg": "^8.15.0"
+  },
+  "dependencies": {
+    "@kash/contract": "workspace:*",
+    "@kash/db": "workspace:*",
+    "@kash/integrations": "workspace:*",
+    "better-auth": "^1.7.25",
+    "@better-auth/drizzle-adapter": "^1.7.25",
+    "drizzle-orm": "^0.45.4",
+    "zod": "catalog:"
   }
 }

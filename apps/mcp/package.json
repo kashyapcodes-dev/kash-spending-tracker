@@ -3,18 +3,30 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "lint": "eslint .",
-    "format": "prettier --write \"src/**/*.{ts,tsx,json,md}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,json,md}\""
+    "start": "tsx src/bin.ts"
   },
   "devDependencies": {
-    "@types/node": "^22.15.31",
-    "eslint": "^9.0.0",
-    "typescript": "~5.8.0",
-    "vitest": "*",
-    "prettier": "^3.3.3"
+    "@kash/config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "tsx": "^4.19.2"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@kash/api-client": "workspace:*",
+    "@kash/contract": "workspace:*",
+    "zod": "catalog:"
+  },
+  "bin": {
+    "kash-mcp": "./src/bin.ts"
   }
 }
