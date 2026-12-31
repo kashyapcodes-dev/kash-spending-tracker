@@ -2,12 +2,14 @@ import { z } from "zod";
 import {
   amountCentsSchema,
   budgetIdParams,
+  categoryKindSchema,
   dateStringSchema,
   pageSchema,
   paginationQuerySchema,
   transactionTypeSchema,
   uuidSchema,
 } from "./common";
+import { transactionShapeIssues } from "./ledger";
 
 // ---------- proposal operations (M7) ----------
 
@@ -31,14 +33,23 @@ const categoryName = z.string().trim().min(2).max(60);
 export const proposalOperationSchema = z.discriminatedUnion("op", [
   z.strictObject({
     op: z.literal("transaction.create"),
-    data: z.strictObject({
-      type: transactionTypeSchema,
-      name: nameSchema,
-      amountCents: amountCentsSchema,
-      date: dateStringSchema,
-      categoryId: categoryIdOrRef.nullish(),
-      notes: notesSchema.nullish(),
-    }),
+    data: z
+      .strictObject({
+        type: transactionTypeSchema,
+        name: nameSchema,
+        amountCents: amountCentsSchema,
+        date: dateStringSchema,
+        categoryId: categoryIdOrRef.nullish(),
+        /** M10: defaults to the budget's default account. */
+        accountId: uuidSchema.optional(),
+        /** M10: a transfer's destination account. */
+        toAccountId: uuidSchema.nullish(),
+        notes: notesSchema.nullish(),
+      })
+      .superRefine((t, ctx) => {
+        for (const i of transactionShapeIssues(t))
+          ctx.addIssue({ code: "custom", path: i.path, message: i.message });
+      }),
   }),
   z.strictObject({
     op: z.literal("transaction.update"),
@@ -50,6 +61,8 @@ export const proposalOperationSchema = z.discriminatedUnion("op", [
         amountCents: amountCentsSchema.optional(),
         date: dateStringSchema.optional(),
         categoryId: categoryIdOrRef.nullable().optional(),
+        accountId: uuidSchema.optional(),
+        toAccountId: uuidSchema.nullable().optional(),
         notes: notesSchema.nullable().optional(),
       })
       .refine(v => Object.keys(v).length > 0, {
@@ -59,7 +72,11 @@ export const proposalOperationSchema = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("transaction.delete"), id: uuidSchema }),
   z.strictObject({
     op: z.literal("category.create"),
-    data: z.strictObject({ name: categoryName }),
+    data: z.strictObject({
+      name: categoryName,
+      /** M10: income or expense; expense when omitted. */
+      kind: categoryKindSchema.default("expense"),
+    }),
   }),
   z.strictObject({
     op: z.literal("category.update"),

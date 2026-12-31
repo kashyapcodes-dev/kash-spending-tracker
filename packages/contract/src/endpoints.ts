@@ -119,6 +119,16 @@ import {
   tokenParams,
 } from "./ai";
 import { healthResponseSchema, instanceConfigSchema } from "./health";
+import {
+  accountListSchema,
+  accountParams,
+  accountSchema,
+  createAccountBody,
+  ledgerQuery,
+  ledgerResponse,
+  listAccountsQuery,
+  updateAccountBody,
+} from "./ledger";
 
 /** `public`: no session. `authenticated`: any signed-in user. Otherwise the minimum budget role. */
 export type Access = "public" | "authenticated" | Role;
@@ -141,6 +151,7 @@ export interface EndpointDef {
   /** Name of the child-ID path parameter, if any (drives M1-AZ-5). */
   childParam?:
     | "categoryId"
+    | "accountId"
     | "transactionId"
     | "userId"
     | "inviteId"
@@ -535,6 +546,65 @@ export const endpoints = [
     success: { status: 204, schema: z.null() },
   },
   {
+    id: "listAccounts",
+    method: "get",
+    path: "/api/v1/budgets/{budgetId}/accounts",
+    summary: "List the budget's accounts with their balances",
+    access: "viewer",
+    authzNote: "Member.",
+    params: budgetIdParams,
+    query: listAccountsQuery,
+    success: { status: 200, schema: accountListSchema },
+  },
+  {
+    id: "createAccount",
+    method: "post",
+    path: "/api/v1/budgets/{budgetId}/accounts",
+    summary: "Create an account (409 on duplicate name)",
+    access: "editor",
+    authzNote: "Editor.",
+    params: budgetIdParams,
+    body: createAccountBody,
+    success: { status: 201, schema: accountSchema },
+  },
+  {
+    id: "updateAccount",
+    method: "patch",
+    path: "/api/v1/budgets/{budgetId}/accounts/{accountId}",
+    summary:
+      "Rename, change kind, set the opening balance or date, deactivate, or make default",
+    access: "editor",
+    authzNote: "Editor; account must belong to the budget.",
+    params: accountParams,
+    body: updateAccountBody,
+    childParam: "accountId",
+    success: { status: 200, schema: accountSchema },
+  },
+  {
+    id: "deleteAccount",
+    method: "delete",
+    path: "/api/v1/budgets/{budgetId}/accounts/{accountId}",
+    summary:
+      "Delete an account that has no transactions and is not the default (else 409)",
+    access: "owner",
+    authzNote: "Owner; account must belong to the budget.",
+    params: accountParams,
+    childParam: "accountId",
+    success: { status: 204, schema: z.null() },
+  },
+  {
+    id: "reportLedger",
+    method: "get",
+    path: "/api/v1/budgets/{budgetId}/reports/ledger",
+    summary:
+      "Income and expense by category, net with surplus or deficit, and account balances for a range",
+    access: "viewer",
+    authzNote: "Member.",
+    params: budgetIdParams,
+    query: ledgerQuery,
+    success: { status: 200, schema: ledgerResponse },
+  },
+  {
     id: "listTransactions",
     method: "get",
     path: "/api/v1/budgets/{budgetId}/transactions",
@@ -552,7 +622,8 @@ export const endpoints = [
     path: "/api/v1/budgets/{budgetId}/transactions",
     summary: "Create 1 to 500 transactions, all or nothing",
     access: "editor",
-    authzNote: "Editor; every categoryId must belong to the budget.",
+    authzNote:
+      "Editor; every categoryId, accountId and toAccountId must belong to the budget (else 422).",
     params: budgetIdParams,
     body: createTransactionsBody,
     foreignRef: true,
@@ -576,7 +647,7 @@ export const endpoints = [
     summary: "Update a transaction",
     access: "editor",
     authzNote:
-      "Editor; transaction and any new categoryId must belong to the budget.",
+      "Editor; transaction and any new categoryId, accountId or toAccountId must belong to the budget.",
     params: transactionParams,
     body: updateTransactionBody,
     childParam: "transactionId",

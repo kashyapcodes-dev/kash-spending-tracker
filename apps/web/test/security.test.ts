@@ -29,7 +29,8 @@ const post = (headers: Record<string, string>, body: BodyInit, extra = {}) =>
   );
 
 describe("M9-U-22 CSRF", () => {
-  const body = () => JSON.stringify({ name: `c-${Math.random()}` });
+  const body = () =>
+    JSON.stringify({ name: `c-${Math.random()}`, kind: "expense" });
 
   it("refuses cookie writes with a foreign Origin or cross-site fetch metadata", async () => {
     const cookie = owner.cookie;

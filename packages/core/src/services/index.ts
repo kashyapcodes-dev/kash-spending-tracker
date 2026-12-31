@@ -15,6 +15,7 @@ import { proposalService } from "../agent/proposals";
 import { tokenService } from "../agent/tokens";
 import { accountService } from "./account";
 import { auditService } from "../agent/audit";
+import { ledgerAccountService } from "./ledger-accounts";
 
 export { insertBudgetWithOwner } from "./budgets";
 export { noBank, secretAad, type BankDeps } from "./connections";
@@ -25,6 +26,11 @@ export {
   type StageResult,
 } from "./staging";
 export { widgetTypeInfo } from "./widgets";
+export {
+  DEFAULT_ACCOUNT_NAME,
+  defaultAccountId,
+  insertDefaultAccount,
+} from "./ledger-accounts";
 export {
   hasUsableInvite,
   hashToken,
@@ -44,6 +50,7 @@ export function createServices(
   return {
     budgets: budgetService(db),
     categories: categoryService(db),
+    accounts: ledgerAccountService(db),
     transactions: transactionService(db),
     reports: reportService(db),
     imports: importService(db),

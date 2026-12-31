@@ -37,8 +37,15 @@ export const uuidSchema = z.uuid();
 export const roleSchema = z.enum(["owner", "editor", "viewer"]);
 export type Role = z.infer<typeof roleSchema>;
 
-export const transactionTypeSchema = z.enum(["expense", "income"]);
+/** M10: `transfer` moves money between two accounts of the budget (ADR-0015). */
+export const transactionTypeSchema = z.enum(["expense", "income", "transfer"]);
 export type TransactionType = z.infer<typeof transactionTypeSchema>;
+
+/** Money in or out of the budget. Also a category's kind and a staged row's direction. */
+export const flowTypeSchema = z.enum(["expense", "income"]);
+export type FlowType = z.infer<typeof flowTypeSchema>;
+export const categoryKindSchema = flowTypeSchema;
+export type CategoryKind = FlowType;
 
 export const errorCodeSchema = z.enum([
   "unauthenticated",

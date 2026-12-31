@@ -241,6 +241,11 @@ export async function snapshot(budgetId: string) {
       .from(schema.aiConversations)
       .where(eq(schema.aiConversations.budgetId, budgetId))
       .orderBy(schema.aiConversations.id),
+    accounts: await d
+      .select()
+      .from(schema.accounts)
+      .where(eq(schema.accounts.budgetId, budgetId))
+      .orderBy(schema.accounts.id),
   };
 }
 
@@ -248,19 +253,46 @@ export async function seedCategory(
   user: TestUser,
   budgetId: string,
   name: string,
+  kind: "expense" | "income" = "expense",
 ) {
-  return container().services.categories.create(user.actor, budgetId, { name });
+  return container().services.categories.create(user.actor, budgetId, {
+    name,
+    kind,
+  });
+}
+
+/** M10: a ledger account in the budget. */
+export async function seedAccount(
+  user: TestUser,
+  budgetId: string,
+  over: Partial<{
+    name: string;
+    kind: "cash" | "checking" | "savings" | "credit";
+    openingBalanceCents: number;
+    openingDate: string;
+    isDefault: boolean;
+  }> = {},
+) {
+  return container().services.accounts.create(user.actor, budgetId, {
+    name: over.name ?? `Account ${randomUUID().slice(0, 8)}`,
+    kind: over.kind ?? "savings",
+    openingBalanceCents: over.openingBalanceCents ?? 0,
+    openingDate: over.openingDate ?? "2026-01-01",
+    ...(over.isDefault !== undefined && { isDefault: over.isDefault }),
+  });
 }
 
 export async function seedTransaction(
   user: TestUser,
   budgetId: string,
   t: {
-    type?: "expense" | "income";
+    type?: "expense" | "income" | "transfer";
     name?: string;
     amountCents?: number;
     date?: string;
     categoryId?: string | null;
+    accountId?: string;
+    toAccountId?: string | null;
   },
 ) {
   const [row] = await container().services.transactions.createMany(
@@ -273,6 +305,8 @@ export async function seedTransaction(
         amountCents: t.amountCents ?? 1000,
         date: t.date ?? "2026-11-05",
         categoryId: t.categoryId ?? null,
+        ...(t.accountId && { accountId: t.accountId }),
+        toAccountId: t.toAccountId ?? null,
       },
     ],
   );

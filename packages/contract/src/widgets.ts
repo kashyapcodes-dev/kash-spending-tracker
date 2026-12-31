@@ -43,6 +43,8 @@ export const GROUP_BYS = [
   "none",
   "category",
   "type",
+  /** M10: by the row's account (a transfer's source account). */
+  "account",
   "day",
   "week",
   "month",
@@ -52,7 +54,13 @@ export const MEASURES = ["sum", "count", "avg", "rows", "net"] as const;
 export const TIME_GROUPS = ["day", "week", "month", "year"] as const;
 
 const filtersSchema = z.strictObject({
+  /**
+   * M10: transfers are left out of every query unless `type` is "transfer", so totals, counts and
+   * net agree with the reports (ADR-0015).
+   */
   type: transactionTypeSchema.optional(),
+  /** M10: rows in or out of this account (either side of a transfer). */
+  accountId: uuidSchema.optional(),
   /** A `null` entry means "uncategorised". */
   categoryIds: z.array(uuidSchema.nullable()).max(50).optional(),
   excludeCategoryIds: z.array(uuidSchema).max(50).optional(),
@@ -151,6 +159,7 @@ export const resultRowSchema = z.object({
   type: transactionTypeSchema,
   categoryId: uuidSchema.nullable(),
   category: z.string().nullable(),
+  accountId: uuidSchema,
   amountCents: z.number().int(),
 });
 export const queryResultSchema = z.object({
@@ -229,8 +238,11 @@ const CHECKS: Record<WidgetType, Checker> = {
   pie: (q, issue) => {
     needsTransactions(q, issue);
     if (q.source !== "transactions") return;
-    if (!["category", "type"].includes(q.groupBy))
-      issue(["query", "groupBy"], "a pie needs groupBy category or type");
+    if (!["category", "type", "account"].includes(q.groupBy))
+      issue(
+        ["query", "groupBy"],
+        "a pie needs groupBy category, type or account",
+      );
     if (!["sum", "count"].includes(q.measure))
       issue(["query", "measure"], "a pie needs measure sum or count");
   },

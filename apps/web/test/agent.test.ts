@@ -255,6 +255,8 @@ describe("M7-AZ conversations and proposals", () => {
       [
         "compare_periods",
         "create_widget",
+        "ledger_report",
+        "list_accounts",
         "list_categories",
         "list_dashboards",
         "list_staged_transactions",
@@ -702,7 +704,8 @@ describe("M7-U agent loop", () => {
 describe("M7-U proposals", () => {
   it("U-4 preview matches before/after; invalid and oversized proposals are refused; $ref resolves on approval", async () => {
     const u = await createUser("u4");
-    const cat = await seedCategory(u, u.budgetId, "Coffee");
+    // M10: an income row needs an income category.
+    const cat = await seedCategory(u, u.budgetId, "Gifts", "income");
     const tx = await seedTransaction(u, u.budgetId, {
       name: "Blue Bottle",
       amountCents: 450,

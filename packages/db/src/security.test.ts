@@ -71,9 +71,13 @@ async function seedBudget() {
     `insert into categories(budget_id,name) values ($1,'Cat'||gen_random_uuid()) returning id`,
     [b],
   );
-  const tx = await q(
-    `insert into transactions(budget_id,type,name,amount_cents,date) values ($1,'expense','x',1,'2026-01-01') returning id`,
+  const ledger = await q(
+    `insert into accounts(budget_id,name,kind,opening_date,is_default) values ($1,'Main','checking','2026-01-01',true) returning id`,
     [b],
+  );
+  const tx = await q(
+    `insert into transactions(budget_id,type,name,amount_cents,date,account_id) values ($1,'expense','x',1,'2026-01-01',$2) returning id`,
+    [b, ledger],
   );
   const conn = await q(
     `insert into bank_connections(budget_id,provider,secret_encrypted) values ($1,'plaid','x') returning id`,
@@ -91,19 +95,19 @@ async function seedBudget() {
     `insert into ai_conversations(budget_id,user_id) values ($1,$2) returning id`,
     [b, uid],
   );
-  return { uid, b, category, tx, account, batch, conv };
+  return { uid, b, category, tx, account, batch, conv, ledger };
 }
 
 describe("M9-D-1 composite foreign keys refuse cross-budget references", () => {
   it.each([
     [
       "transactions.category_id",
-      "insert into transactions(budget_id,type,name,amount_cents,date,category_id) values ($1,'expense','x',1,'2026-01-01',$2)",
+      "insert into transactions(budget_id,type,name,amount_cents,date,category_id,account_id) values ($1,'expense','x',1,'2026-01-01',$2,(select id from accounts where budget_id=$1 and is_default))",
       "category",
     ],
     [
       "transactions.bank_account_id",
-      "insert into transactions(budget_id,type,name,amount_cents,date,bank_account_id) values ($1,'expense','x',1,'2026-01-01',$2)",
+      "insert into transactions(budget_id,type,name,amount_cents,date,bank_account_id,account_id) values ($1,'expense','x',1,'2026-01-01',$2,(select id from accounts where budget_id=$1 and is_default))",
       "account",
     ],
     [
@@ -136,6 +140,32 @@ describe("M9-D-1 composite foreign keys refuse cross-budget references", () => {
       "insert into category_targets(budget_id,category_id,amount_cents) values ($1,$2,5)",
       "category",
     ],
+    // M10: account references.
+    [
+      "transactions.account_id",
+      "insert into transactions(budget_id,type,name,amount_cents,date,account_id) values ($1,'expense','x',1,'2026-01-01',$2)",
+      "ledger",
+    ],
+    [
+      "transactions.to_account_id",
+      "insert into transactions(budget_id,type,name,amount_cents,date,account_id,to_account_id) values ($1,'transfer','x',1,'2026-01-01',(select id from accounts where budget_id=$1 and not is_default limit 1),$2)",
+      "ledger",
+    ],
+    [
+      "bank_accounts.account_id",
+      "insert into bank_accounts(connection_id,budget_id,external_id,name,account_id) values ((select id from bank_connections where budget_id=$1 limit 1),$1,gen_random_uuid()::text,'n',$2)",
+      "ledger",
+    ],
+    [
+      "staged.account_id",
+      "insert into staged_transactions(budget_id,batch_id,source,type,name,amount_cents,date,account_id) values ($1,(select id from import_batches where budget_id=$1 limit 1),'csv','expense','x',1,'2026-01-01',$2)",
+      "ledger",
+    ],
+    [
+      "staged.suggested_transfer_account_id",
+      "insert into staged_transactions(budget_id,batch_id,source,type,name,amount_cents,date,suggested_transfer_account_id) values ($1,(select id from import_batches where budget_id=$1 limit 1),'csv','expense','x',1,'2026-01-01',$2)",
+      "ledger",
+    ],
     [
       "agent_proposals.conversation_id",
       "insert into agent_proposals(budget_id,user_id,origin,summary,operations,preview,expires_at,conversation_id) values ($1,(select created_by from budgets where id=$1),'chat','s','[]','{}',now(),$2)",
@@ -144,6 +174,12 @@ describe("M9-D-1 composite foreign keys refuse cross-budget references", () => {
   ] as const)("%s", async (_name, sql, key) => {
     const a = await seedBudget();
     const other = await seedBudget();
+    // A second account, so a same-budget transfer has somewhere to come from.
+    for (const x of [a, other])
+      await c.query(
+        `insert into accounts(budget_id,name,kind,opening_date) values ($1,'Second','savings','2026-01-01')`,
+        [x.b],
+      );
     // Same budget works (control), the other budget's row is refused by Postgres itself.
     await c.query(sql, [a.b, a[key]]);
     await expect(c.query(sql, [a.b, other[key]])).rejects.toThrow(
@@ -157,8 +193,8 @@ describe("M9-D-2 deleting a parent clears only the reference", () => {
     const a = await seedBudget();
     const t = (
       await c.query(
-        `insert into transactions(budget_id,type,name,amount_cents,date,category_id) values ($1,'expense','x',1,'2026-01-01',$2) returning id`,
-        [a.b, a.category],
+        `insert into transactions(budget_id,type,name,amount_cents,date,category_id,account_id) values ($1,'expense','x',1,'2026-01-01',$2,$3) returning id`,
+        [a.b, a.category, a.ledger],
       )
     ).rows[0].id;
     await c.query(`delete from categories where id=$1`, [a.category]);

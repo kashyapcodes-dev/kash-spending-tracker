@@ -120,7 +120,7 @@ docker compose -f docker/compose.yml pull     # or add --build to build from sou
 docker compose -f docker/compose.yml up -d --wait
 ```
 
-Pending migrations run on start, under a database lock so two instances cannot race. Back up first (below). To run migrations by hand, set `AUTO_MIGRATE=false` and run `docker compose -f docker/compose.yml run --rm app node ./migrate.mjs ./drizzle`.
+Pending migrations run on start, under a database lock so two instances cannot race. Back up first (below). Migration `0006` (M10, ledger) creates a default account named "Main" in every budget and one account per linked bank account, moves every transaction into one, and gives categories a kind (a category used only by income becomes an income category; one used both ways is split in two). Totals do not change. To run migrations by hand, set `AUTO_MIGRATE=false` and run `docker compose -f docker/compose.yml run --rm app node ./migrate.mjs ./drizzle`.
 
 ## Backup and restore
 

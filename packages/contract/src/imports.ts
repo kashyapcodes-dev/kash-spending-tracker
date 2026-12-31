@@ -109,17 +109,29 @@ export const csvAnalyzeResponse = z.object({
   rowCount: z.number().int(),
   preset: presetSchema.nullable(),
 });
-/** Multipart: `file`, and for stage either `mapping` (JSON text) or `presetId`, plus optional `label`. */
+/**
+ * Multipart: `file`, and for stage either `mapping` (JSON text) or `presetId`, plus optional
+ * `label` and (M10) optional `accountId`, the account the rows go into (default account if absent).
+ */
 export const stagedSchema = z.object({
   id: uuidSchema,
   batchId: uuidSchema,
   bankAccountId: uuidSchema.nullable(),
+  /** M10: the ledger account the row lands in when accepted (null: the default account). */
+  accountId: uuidSchema.nullable(),
   source: z.enum(["csv", "plaid", "simplefin"]),
   type: z.enum(["expense", "income"]),
   name: z.string(),
   amountCents: z.number().int(),
   date: dateStringSchema,
   suggestedCategoryId: uuidSchema.nullable(),
+  /**
+   * M10: the other account of a likely transfer (a matching opposite row in another account).
+   * Accepting with `transferAccountId` records one transfer instead of an income and an expense.
+   */
+  suggestedTransferAccountId: uuidSchema.nullable(),
+  /** The pending staged row in the other account that is the other side of that transfer. */
+  transferPairId: uuidSchema.nullable(),
   status: z.enum(["pending", "accepted", "dismissed"]),
   duplicateConfidence: z.enum(["exact", "likely"]).nullable(),
   duplicateOf: z
@@ -145,6 +157,7 @@ export const listStagedQuery = z.object({
   status: z.enum(["pending", "accepted", "dismissed"]).optional(),
   batchId: uuidSchema.optional(),
   bankAccountId: uuidSchema.optional(),
+  accountId: uuidSchema.optional(),
   duplicates: z.enum(["true", "false"]).optional(),
 });
 export const stagedParams = z.object({
@@ -157,6 +170,7 @@ export const updateStagedBody = z
     type: z.enum(["expense", "income"]).optional(),
     date: dateStringSchema.optional(),
     suggestedCategoryId: uuidSchema.nullable().optional(),
+    accountId: uuidSchema.optional(),
   })
   .refine(v => Object.keys(v).length > 0, {
     message: "Provide at least one field",
@@ -167,6 +181,11 @@ export const acceptStagedBody = z.strictObject({
       z.strictObject({
         id: uuidSchema,
         categoryId: uuidSchema.nullable().optional(),
+        /**
+         * M10: record a transfer between the row's account and this one instead of an income or
+         * expense. An expense row moves money out to it; an income row moves money in from it.
+         */
+        transferAccountId: uuidSchema.optional(),
       }),
     )
     .min(1)
@@ -222,6 +241,8 @@ export const bankAccountSchema = z.object({
   mask: z.string().nullable(),
   type: z.string().nullable(),
   enabled: z.boolean(),
+  /** M10: the ledger account its transactions land in. */
+  accountId: uuidSchema.nullable(),
 });
 export const bankConnectionSchema = z.object({
   id: uuidSchema,
@@ -254,7 +275,14 @@ export const updateConnectionBody = z
   .strictObject({
     enabled: z.boolean().optional(),
     accounts: z
-      .array(z.strictObject({ id: uuidSchema, enabled: z.boolean() }))
+      .array(
+        z.strictObject({
+          id: uuidSchema,
+          enabled: z.boolean(),
+          /** M10: send this bank account's transactions to another ledger account. */
+          accountId: uuidSchema.optional(),
+        }),
+      )
       .max(100)
       .optional(),
   })

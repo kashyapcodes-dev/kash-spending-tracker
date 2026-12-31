@@ -66,6 +66,8 @@ const txRec = (r: typeof T.$inferSelect): Rec => ({
   amountCents: r.amountCents,
   date: r.date,
   categoryId: r.categoryId,
+  accountId: r.accountId,
+  toAccountId: r.toAccountId,
   notes: r.notes,
 });
 
@@ -114,6 +116,10 @@ async function validateRefs(
   const txIds = new Set<string>();
   const catIds = new Set<string>();
   const stagedIds = new Set<string>();
+  const accountIds = new Set<string>();
+  const acct = (v: string | null | undefined) => {
+    if (v) accountIds.add(v);
+  };
   ops.forEach((op, i) => {
     const cat = (v: unknown) => {
       if (isRef(v)) {
@@ -125,10 +131,14 @@ async function validateRefs(
     switch (op.op) {
       case "transaction.create":
         cat(op.data.categoryId);
+        acct(op.data.accountId);
+        acct(op.data.toAccountId);
         break;
       case "transaction.update":
         txIds.add(op.id);
         cat(op.data.categoryId);
+        acct(op.data.accountId);
+        acct(op.data.toAccountId);
         break;
       case "transaction.delete":
         txIds.add(op.id);
@@ -153,7 +163,7 @@ async function validateRefs(
     }
   });
   const count = async (
-    table: typeof T | typeof C | typeof S,
+    table: typeof T | typeof C | typeof S | typeof schema.accounts,
     ids: Set<string>,
   ) => {
     if (ids.size === 0) return 0;
@@ -165,21 +175,109 @@ async function validateRefs(
       );
     return rows.length;
   };
-  const [t, c, s] = await Promise.all([
+  const [t, c, s, a] = await Promise.all([
     count(T, txIds),
     count(C, catIds),
     count(S, stagedIds),
+    count(schema.accounts, accountIds),
   ]);
-  if (t !== txIds.size || c !== catIds.size || s !== stagedIds.size)
+  if (
+    t !== txIds.size ||
+    c !== catIds.size ||
+    s !== stagedIds.size ||
+    a !== accountIds.size
+  )
     throw validationFailed(
       "The proposal refers to something that is not in this budget",
       [
         {
           path: ["operations"],
-          message: "Unknown transaction, category or staged row",
+          message: "Unknown transaction, category, account or staged row",
         },
       ],
     );
+  await validateKinds(ctx, ops);
+}
+
+/** M10-U-6 at proposal time: a category must have the kind of the row it is put on. */
+async function validateKinds(
+  ctx: BudgetContext,
+  ops: readonly ProposalOperation[],
+): Promise<void> {
+  const checks: { index: number; type: string; categoryId: unknown }[] = [];
+  const updateIds: string[] = [];
+  const stagedIds: string[] = [];
+  for (const op of ops) {
+    if (op.op === "transaction.update" && op.data.type === undefined)
+      updateIds.push(op.id);
+    if (op.op === "staged.accept") stagedIds.push(...op.items.map(i => i.id));
+  }
+  const [txTypes, stagedTypes] = await Promise.all([
+    updateIds.length
+      ? ctx.db
+          .select({ id: T.id, type: T.type })
+          .from(T)
+          .where(and(eq(T.budgetId, ctx.budgetId), inArray(T.id, updateIds)))
+      : [],
+    stagedIds.length
+      ? ctx.db
+          .select({ id: S.id, type: S.type })
+          .from(S)
+          .where(and(eq(S.budgetId, ctx.budgetId), inArray(S.id, stagedIds)))
+      : [],
+  ]);
+  const txType = new Map(txTypes.map(r => [r.id, r.type as string]));
+  const stType = new Map(stagedTypes.map(r => [r.id, r.type as string]));
+  ops.forEach((op, index) => {
+    if (op.op === "transaction.create" && op.data.categoryId)
+      checks.push({
+        index,
+        type: op.data.type,
+        categoryId: op.data.categoryId,
+      });
+    if (op.op === "transaction.update" && op.data.categoryId)
+      checks.push({
+        index,
+        type: op.data.type ?? txType.get(op.id) ?? "",
+        categoryId: op.data.categoryId,
+      });
+    if (op.op === "staged.accept")
+      for (const it of op.items)
+        if (it.categoryId)
+          checks.push({
+            index,
+            type: stType.get(it.id) ?? "",
+            categoryId: it.categoryId,
+          });
+  });
+  if (checks.length === 0) return;
+  const uuids = checks.flatMap(c =>
+    typeof c.categoryId === "string" ? [c.categoryId] : [],
+  );
+  const kinds = new Map<string, string>(
+    uuids.length
+      ? (
+          await ctx.db
+            .select({ id: C.id, kind: C.kind })
+            .from(C)
+            .where(and(eq(C.budgetId, ctx.budgetId), inArray(C.id, uuids)))
+        ).map(r => [r.id, r.kind])
+      : [],
+  );
+  for (const c of checks) {
+    const kind = isRef(c.categoryId)
+      ? (() => {
+          const target = ops[c.categoryId.$ref];
+          return target?.op === "category.create" ? target.data.kind : null;
+        })()
+      : kinds.get(c.categoryId as string);
+    if (c.type === "transfer") throw bad(c.index, "A transfer has no category");
+    if (kind && kind !== c.type)
+      throw bad(
+        c.index,
+        `Use ${c.type === "income" ? "an income" : "an expense"} category`,
+      );
+  }
 }
 
 async function buildPreview(
@@ -195,9 +293,10 @@ async function buildPreview(
     expenseDeltaCents: 0,
     incomeDeltaCents: 0,
   };
+  // Transfers move money between accounts: neither income nor expense (ADR-0015).
   const delta = (type: string, cents: number) => {
     if (type === "expense") totals.expenseDeltaCents += cents;
-    else totals.incomeDeltaCents += cents;
+    else if (type === "income") totals.incomeDeltaCents += cents;
   };
   for (const [index, op] of ops.entries()) {
     const before = await snapshot(ctx, op);

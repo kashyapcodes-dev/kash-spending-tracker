@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -22,6 +23,17 @@ export const budgetRole = pgEnum("budget_role", ["owner", "editor", "viewer"]);
 export const transactionType = pgEnum("transaction_type", [
   "expense",
   "income",
+  // M10 (ADR-0015): money moved between two accounts of the budget.
+  "transfer",
+]);
+/** Direction of a staged row: a bank feed only knows money in or out. */
+export const flowType = pgEnum("flow_type", ["expense", "income"]);
+export const categoryKind = pgEnum("category_kind", ["income", "expense"]);
+export const accountKind = pgEnum("account_kind", [
+  "cash",
+  "checking",
+  "savings",
+  "credit",
 ]);
 
 const timestamps = {
@@ -78,19 +90,58 @@ export const categories = pgTable(
       .notNull()
       .references(() => budgets.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    // M10: money in or out. A transaction's category must have the kind of its type.
+    kind: categoryKind("kind").notNull().default("expense"),
     isActive: boolean("is_active").notNull().default(true),
     ...timestamps,
   },
   t => [
     // Target of composite foreign keys: a reference can never cross budgets (M9, ADR-0014).
     unique("categories_budget_id_id_uq").on(t.budgetId, t.id),
-    uniqueIndex("categories_budget_id_lower_name_uq").on(
+    // M10: names are unique per kind, so "Refunds" can be both money in and money out.
+    uniqueIndex("categories_budget_kind_lower_name_uq").on(
       t.budgetId,
+      t.kind,
       sql`lower(${t.name})`,
     ),
     check(
       "categories_name_length",
       sql`char_length(${t.name}) between 2 and 200`,
+    ),
+  ],
+);
+
+// M10 (ADR-0015): where money sits inside a budget. The budget stays the book and the authz unit.
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    budgetId: uuid("budget_id")
+      .notNull()
+      .references(() => budgets.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    kind: accountKind("kind").notNull(),
+    /** May be negative: a credit account that starts with money owed. */
+    openingBalanceCents: integer("opening_balance_cents").notNull().default(0),
+    /** Rows before this date are already in the opening balance. */
+    openingDate: date("opening_date", { mode: "string" }).notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    /** Exactly one per budget (partial unique index below; the service keeps one set). */
+    isDefault: boolean("is_default").notNull().default(false),
+    ...timestamps,
+  },
+  t => [
+    unique("accounts_budget_id_id_uq").on(t.budgetId, t.id),
+    uniqueIndex("accounts_budget_lower_name_uq").on(
+      t.budgetId,
+      sql`lower(${t.name})`,
+    ),
+    uniqueIndex("accounts_one_default_uq")
+      .on(t.budgetId)
+      .where(sql`${t.isDefault}`),
+    check(
+      "accounts_name_length",
+      sql`char_length(${t.name}) between 1 and 100`,
     ),
   ],
 );
@@ -149,10 +200,47 @@ export const transactions = pgTable(
       (): AnyPgColumn => bankAccounts.id,
       { onDelete: "set null" },
     ),
+    // M10: the account the money is in (a transfer's source) and a transfer's destination.
+    accountId: uuid("account_id").notNull(),
+    toAccountId: uuid("to_account_id"),
     ...timestamps,
   },
   t => [
     unique("transactions_budget_id_id_uq").on(t.budgetId, t.id),
+    // Composite keys (ADR-0014): an account of another budget cannot be referenced. No action
+    // (checked at the end of the statement, so a budget delete still cascades): an account with
+    // transactions cannot be deleted on its own.
+    foreignKey({
+      name: "transactions_account_budget_fk",
+      columns: [t.budgetId, t.accountId],
+      foreignColumns: [accounts.budgetId, accounts.id],
+    }).onDelete("no action"),
+    foreignKey({
+      name: "transactions_to_account_budget_fk",
+      columns: [t.budgetId, t.toAccountId],
+      foreignColumns: [accounts.budgetId, accounts.id],
+    }).onDelete("no action"),
+    // ADR-0015. `type::text` because a new enum value cannot be used in the transaction that adds it.
+    check(
+      "transactions_transfer_destination",
+      sql`(${t.type}::text = 'transfer') = (${t.toAccountId} is not null)`,
+    ),
+    check(
+      "transactions_transfer_distinct",
+      sql`${t.toAccountId} is null or ${t.toAccountId} <> ${t.accountId}`,
+    ),
+    check(
+      "transactions_transfer_no_category",
+      sql`${t.type}::text <> 'transfer' or ${t.categoryId} is null`,
+    ),
+    index("transactions_budget_account_date_idx").on(
+      t.budgetId,
+      t.accountId,
+      t.date,
+    ),
+    index("transactions_budget_to_account_idx")
+      .on(t.budgetId, t.toAccountId)
+      .where(sql`${t.toAccountId} is not null`),
     uniqueIndex("transactions_external_uq")
       .on(t.budgetId, t.source, t.externalId)
       .where(sql`${t.externalId} is not null`),
@@ -481,6 +569,8 @@ export const bankAccounts = pgTable(
     mask: text("mask"),
     type: text("type"),
     enabled: boolean("enabled").notNull().default(true),
+    /** M10: the ledger account its transactions land in (composite FK in migration 0006). */
+    accountId: uuid("account_id"),
   },
   t => [
     unique("bank_accounts_budget_id_id_uq").on(t.budgetId, t.id),
@@ -523,10 +613,15 @@ export const stagedTransactions = pgTable(
     }),
     source: importSource("source").notNull(),
     externalId: text("external_id"),
-    type: transactionType("type").notNull(),
+    type: flowType("type").notNull(),
     name: text("name").notNull(),
     amountCents: integer("amount_cents").notNull(),
     date: date("date", { mode: "string" }).notNull(),
+    /** M10: the ledger account the row lands in; null means the default account. */
+    accountId: uuid("account_id"),
+    /** M10: a likely transfer's other account, and the pending row on that side. */
+    suggestedTransferAccountId: uuid("suggested_transfer_account_id"),
+    transferPairId: uuid("transfer_pair_id"),
     suggestedCategoryId: uuid("suggested_category_id").references(
       () => categories.id,
       { onDelete: "set null" },
@@ -546,6 +641,7 @@ export const stagedTransactions = pgTable(
     ...timestamps,
   },
   t => [
+    unique("staged_transactions_budget_id_id_uq").on(t.budgetId, t.id),
     check("staged_amount_positive", sql`${t.amountCents} > 0`),
     uniqueIndex("staged_external_uq")
       .on(t.budgetId, t.source, t.externalId)

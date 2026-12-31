@@ -10,6 +10,9 @@ import * as transactions from "@/app/api/v1/budgets/[budgetId]/transactions/rout
 import * as transaction from "@/app/api/v1/budgets/[budgetId]/transactions/[transactionId]/route";
 import * as summary from "@/app/api/v1/budgets/[budgetId]/reports/summary/route";
 import * as compare from "@/app/api/v1/budgets/[budgetId]/reports/compare/route";
+import * as ledger from "@/app/api/v1/budgets/[budgetId]/reports/ledger/route";
+import * as accounts from "@/app/api/v1/budgets/[budgetId]/accounts/route";
+import * as account from "@/app/api/v1/budgets/[budgetId]/accounts/[accountId]/route";
 import * as members from "@/app/api/v1/budgets/[budgetId]/members/route";
 import * as member from "@/app/api/v1/budgets/[budgetId]/members/[userId]/route";
 import * as transfer from "@/app/api/v1/budgets/[budgetId]/members/[userId]/transfer-ownership/route";
@@ -88,6 +91,11 @@ export const routeHandlers: Record<EndpointId, Handler> = {
   deleteTransaction: transaction.DELETE,
   reportSummary: summary.GET,
   reportCompare: compare.GET,
+  reportLedger: ledger.GET,
+  listAccounts: accounts.GET,
+  createAccount: accounts.POST,
+  updateAccount: account.PATCH,
+  deleteAccount: account.DELETE,
   importCsvPreview: preview.POST,
   bankProviders: bankProviders.GET as Handler,
   plaidWebhook: plaidWebhook.POST as unknown as Handler,

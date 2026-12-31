@@ -51,8 +51,10 @@ test.describe("mobile", () => {
 
     const screens = [
       "dashboard",
+      "ledger",
       "expenses",
       "incomes",
+      "accounts",
       "categories",
       "compare",
       "settings",

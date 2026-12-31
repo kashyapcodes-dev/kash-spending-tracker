@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { dateStringSchema, uuidSchema } from "./common";
+import { ledgerResultSchema } from "./ledger";
 
 const rangeSchema = z.object({
   from: dateStringSchema,
@@ -24,6 +25,8 @@ export const summaryResponse = z.object({
     incomeCents: z.number().int(),
     expenseCents: z.number().int(),
     netCents: z.number().int(),
+    /** M10: surplus, deficit or even. Transfers are in none of these totals. */
+    result: ledgerResultSchema,
     expenseCount: z.number().int(),
     excludedExpenseCount: z.number().int(),
     avgExpensePerDayCents: z.number().int(),
@@ -51,6 +54,7 @@ const periodTotals = z.object({
   incomeCents: z.number().int(),
   expenseCents: z.number().int(),
   netCents: z.number().int(),
+  result: ledgerResultSchema,
   incomeCount: z.number().int(),
   expenseCount: z.number().int(),
   avgExpenseCents: z.number().int(),

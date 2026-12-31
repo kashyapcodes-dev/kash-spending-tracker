@@ -127,6 +127,29 @@ describe("M7-MCP", () => {
     expect(b.json.items.map((x: any) => x.id)).toContain(budget);
   });
 
+  it("M10 list_accounts and ledger_report return the same data as the API", async () => {
+    const { callTool } = await connect(await mk(owner, "read"));
+    const accounts = await call<any>("listAccounts", {
+      user: owner,
+      params: { budgetId: budget },
+    });
+    expect(
+      (await callTool("list_accounts", { budgetId: budget })).json,
+    ).toEqual(accounts.body);
+    const api = await call<any>("reportLedger", {
+      user: owner,
+      params: { budgetId: budget },
+      query: { from: "2026-10-01", to: "2026-10-31" },
+    });
+    const r = await callTool("ledger_report", {
+      budgetId: budget,
+      from: "2026-10-01",
+      to: "2026-10-31",
+    });
+    expect(r.json).toEqual(api.body);
+    expect(r.json.expense.totalCents).toBe(450);
+  });
+
   it("MCP-3 propose_change creates a pending proposal with origin mcp, visible to the user", async () => {
     const { callTool } = await connect(await mk(owner, "read_propose"));
     const before = (await snapshot(budget)).transactions;

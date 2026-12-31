@@ -9,6 +9,7 @@ import type {
 import { requireBudgetRole, type Actor, type Executor } from "../authz";
 import { conflict, notFound } from "../errors";
 import { iso } from "./util";
+import { insertDefaultAccount } from "./ledger-accounts";
 
 type BudgetRow = typeof schema.budgets.$inferSelect;
 const toBudget = (b: BudgetRow, role: Budget["role"]): Budget => ({
@@ -39,6 +40,13 @@ export async function insertBudgetWithOwner(
     await tx
       .insert(schema.budgetMembers)
       .values({ budgetId: budget.id, userId, role: "owner" });
+    // M10: every budget has a default account. It has no opening balance, so its opening date
+    // moves back with the first earlier transaction (see extendOpeningDates).
+    await insertDefaultAccount(
+      tx,
+      budget.id,
+      new Date().toISOString().slice(0, 10),
+    );
     return toBudget(budget, "owner");
   });
 }
