@@ -9,6 +9,14 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const problems: string[] = [];
 
+// Everything under docs/ except self-hosting.md is kept out of git (.gitignore), so a clone or CI
+// runner does not have it. Checks on those files run only where they exist.
+const hasLocalDocs = existsSync(join(root, "docs", "specs"));
+const isLocalOnly = (path: string) => {
+  const inDocs = relative(join(root, "docs"), path);
+  return !inDocs.startsWith("..") && inDocs !== "self-hosting.md";
+};
+
 function walk(
   dir: string,
   skip = new Set(["node_modules", ".next", ".turbo", "dist", ".git"]),
@@ -53,7 +61,9 @@ function checkDocLinks() {
       if (/^(https?:|mailto:|#)/.test(target)) continue;
       const path = target.split("#")[0] ?? "";
       if (!path) continue;
-      if (!existsSync(resolve(dirname(file), path)))
+      const resolved = resolve(dirname(file), path);
+      if (!hasLocalDocs && isLocalOnly(resolved)) continue;
+      if (!existsSync(resolved))
         problems.push(
           `M0-R-2: broken link "${target}" in ${relative(root, file)}`,
         );
@@ -75,6 +85,7 @@ const REQUIRED = [
   "Locked decisions covered",
 ];
 function checkSpecHeadings() {
+  if (!hasLocalDocs) return;
   const specsDir = join(root, "docs", "specs");
   for (const dir of readdirSync(specsDir).filter(d => /^M\d+$/.test(d))) {
     const spec = join(specsDir, dir, "SPEC.md");

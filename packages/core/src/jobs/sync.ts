@@ -96,6 +96,8 @@ export async function syncConnection(
     const enabled = new Map(
       accounts.filter(x => x.enabled).map(x => [x.externalId, x.id]),
     );
+    // M10: the ledger account each bank account feeds (null: the default account).
+    const ledgerOf = new Map(accounts.map(x => [x.externalId, x.accountId]));
     const keep = (t: ProviderTransaction) => enabled.has(t.accountExternalId);
     const label = conn.institutionName ?? conn.provider;
 
@@ -139,6 +141,7 @@ export async function syncConnection(
         label,
         createdBy: null,
         bankAccountId: enabled.get(ext) ?? null,
+        accountId: ledgerOf.get(ext) ?? null,
         items: items.map(t => ({
           externalId: t.externalId,
           type: t.type,
@@ -165,6 +168,7 @@ export async function syncConnection(
           budgetId: conn.budgetId,
           batchId: (batch as { id: string }).id,
           bankAccountId: enabled.get(t.accountExternalId) ?? null,
+          accountId: ledgerOf.get(t.accountExternalId) ?? null,
           source: conn.provider,
           externalId: null,
           type: t.type,
