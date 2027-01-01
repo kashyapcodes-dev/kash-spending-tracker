@@ -27,7 +27,7 @@
     "@kash/db": "workspace:*",
     "@kash/integrations": "workspace:*",
     "better-auth": "^1.7.25",
-    "@better-auth/drizzle-adapter": "^1.7.25",
+    "@better-auth/drizzle-adapter": "^1.7.32",
     "drizzle-orm": "^0.45.4",
     "zod": "catalog:"
   }
