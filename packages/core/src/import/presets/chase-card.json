@@ -1,0 +1,18 @@
+{
+  "id": "chase-card",
+  "name": "Chase credit card",
+  "institution": "Chase",
+  "mapping": {
+    "version": 1,
+    "hasHeader": true,
+    "delimiter": ",",
+    "columns": {
+      "date": "Transaction Date",
+      "name": "Description",
+      "amount": "Amount"
+    },
+    "dateFormat": "MM/dd/yyyy",
+    "amountSign": "negative_is_expense",
+    "importIncome": false
+  }
+}

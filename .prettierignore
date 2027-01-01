@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+.next/
+dist/
+build/
+out/
+
+# Test coverage
+coverage/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+pnpm-lock.yaml
+next-env.d.ts
+playwright-report/
+test-results/
+.turbo/
+LICENSE
+apps/web/public/sw.js

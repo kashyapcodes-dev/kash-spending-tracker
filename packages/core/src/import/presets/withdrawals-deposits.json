@@ -1,0 +1,19 @@
+{
+  "id": "withdrawals-deposits",
+  "name": "Withdrawals and deposits",
+  "institution": null,
+  "mapping": {
+    "version": 1,
+    "hasHeader": true,
+    "delimiter": ",",
+    "columns": {
+      "date": "Date",
+      "name": "Description",
+      "debit": "Withdrawals",
+      "credit": "Deposits"
+    },
+    "dateFormat": "auto",
+    "amountSign": "positive_is_expense",
+    "importIncome": false
+  }
+}

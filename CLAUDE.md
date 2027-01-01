@@ -29,16 +29,16 @@ Kash is an open-source (AGPL-3.0), self-hostable budgeting app, built in public.
 
 ## Stack
 
-| Concern | Choice |
-|---|---|
-| Monorepo | Turborepo, pnpm workspaces |
-| Web | Next.js App Router, React, Tailwind, shadcn/ui, recharts |
-| API | Next.js route handlers under `/api/v1`, zod contracts, generated OpenAPI |
-| Database | Postgres, Drizzle ORM and drizzle-kit migrations |
-| Auth | Better Auth |
-| Jobs | pg-boss ([ADR-0004](docs/adr/0004-background-jobs.md)) |
-| Tests | Vitest (unit and API), Playwright (end to end) |
-| CI | GitHub Actions: lint, typecheck, test, docker build |
+| Concern  | Choice                                                                   |
+| -------- | ------------------------------------------------------------------------ |
+| Monorepo | Turborepo, pnpm workspaces                                               |
+| Web      | Next.js App Router, React, Tailwind, shadcn/ui, recharts                 |
+| API      | Next.js route handlers under `/api/v1`, zod contracts, generated OpenAPI |
+| Database | Postgres, Drizzle ORM and drizzle-kit migrations                         |
+| Auth     | Better Auth                                                              |
+| Jobs     | pg-boss ([ADR-0004](docs/adr/0004-background-jobs.md))                   |
+| Tests    | Vitest (unit and API), Playwright (end to end)                           |
+| CI       | GitHub Actions: lint, typecheck, test, docker build                      |
 
 Library versions are chosen at implementation time (latest stable) and pinned in the lockfile. Check the library's current documentation before using an API; do not rely on memory for Better Auth, Drizzle, pg-boss, Plaid or SimpleFIN details.
 
@@ -62,18 +62,32 @@ Dependency direction: `apps/*` → `core` → `db`. `contract` depends on nothin
 
 ## Commands
 
-The repo has no code yet. M0 adds these, and this section must be updated when it does:
+```
+pnpm install --frozen-lockfile
+pnpm dev            # run the web app (Next.js, port 3000)
+pnpm lint           # ESLint, including import-boundary rules
+pnpm typecheck
+pnpm test           # Vitest, every package
+pnpm test:e2e       # Playwright against the production build (runs build first)
+pnpm build
+pnpm format         # Prettier write; pnpm format:check to verify
+pnpm check:repo     # repo checks: no JS source, doc links, spec headings, licence
+```
+
+First time only: `pnpm --filter @kash/web exec playwright install chromium`.
+
+Database (Docker required for tests; Postgres on port 54329):
 
 ```
-pnpm install
-pnpm dev          # run the web app
-pnpm lint
-pnpm typecheck
-pnpm test         # Vitest
-pnpm test:e2e     # Playwright
-pnpm db:generate  # drizzle-kit: create a migration from schema changes
-pnpm db:migrate
+pnpm db:up          # start the dev Postgres (docker/compose.dev.yml)
+pnpm db:generate    # drizzle-kit: create a migration from schema changes (packages/db)
+pnpm db:migrate     # apply migrations to $DATABASE_URL
+pnpm db:seed        # development seed: alex@example.test / sam@example.test, password "password1234"
 ```
+
+Container acceptance tests (needs Docker, builds the image): `docker/test/run.sh`.
+
+`pnpm test` and `pnpm test:e2e` need that Postgres running. Copy `docker/.env.example` to `apps/web/.env.local` for `pnpm dev`.
 
 ## Before you say a task is done
 

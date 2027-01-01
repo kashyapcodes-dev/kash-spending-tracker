@@ -1,0 +1,34 @@
+{
+  "name": "@kash/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./money": "./src/money.ts",
+    "./dates": "./src/dates.ts",
+    "./csv-mapping": "./src/import/mapping.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run && TZ=Pacific/Kiritimati vitest run src/dates.test.ts src/dates-presets.test.ts && TZ=Pacific/Pago_Pago vitest run src/dates.test.ts src/dates-presets.test.ts"
+  },
+  "devDependencies": {
+    "@kash/config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@types/pg": "^8.15.0"
+  },
+  "dependencies": {
+    "@kash/contract": "workspace:*",
+    "@kash/db": "workspace:*",
+    "@kash/integrations": "workspace:*",
+    "better-auth": "^1.7.25",
+    "@better-auth/drizzle-adapter": "^1.7.25",
+    "drizzle-orm": "^0.45.4",
+    "zod": "catalog:"
+  }
+}

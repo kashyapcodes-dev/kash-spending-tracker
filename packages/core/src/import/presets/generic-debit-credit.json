@@ -1,0 +1,19 @@
+{
+  "id": "generic-debit-credit",
+  "name": "Debit and credit columns",
+  "institution": null,
+  "mapping": {
+    "version": 1,
+    "hasHeader": true,
+    "delimiter": ",",
+    "columns": {
+      "date": "Transaction Date",
+      "name": "Description",
+      "debit": "Debit",
+      "credit": "Credit"
+    },
+    "dateFormat": "auto",
+    "amountSign": "positive_is_expense",
+    "importIncome": false
+  }
+}

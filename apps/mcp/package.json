@@ -1,0 +1,32 @@
+{
+  "name": "@kash/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "tsx src/bin.ts"
+  },
+  "devDependencies": {
+    "@kash/config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "tsx": "^4.19.2"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@kash/api-client": "workspace:*",
+    "@kash/contract": "workspace:*",
+    "zod": "catalog:"
+  },
+  "bin": {
+    "kash-mcp": "./src/bin.ts"
+  }
+}
