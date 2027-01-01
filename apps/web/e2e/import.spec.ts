@@ -2,8 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { CLOSED_PORT } from "./env";
 import { addCategory, addRow, signUp } from "./helpers";
 
+// Rows are dated in the current month (the browser's), because the dashboard shows "this month".
+const now = new Date();
+const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 const csv = (header: string) =>
-  `${header}\n2026-11-02,Trader Joes,-12.50\n2026-11-03,Bus fare,-7.25\n`;
+  `${header}\n${month}-02,Trader Joes,-12.50\n${month}-03,Bus fare,-7.25\n`;
 const upload = (page: Page, text: string, name = "bank.csv") =>
   page
     .getByLabel("CSV file")
@@ -42,7 +45,7 @@ test("M5-E-1 and E-2 map, preview, save preset, review, accept; same header reus
   await page.goto(`/b/${budgetId}/import`);
   await upload(
     page,
-    "Posted,Memo,Value\n2026-11-04,Cafe,-3.00\n",
+    `Posted,Memo,Value\n${month}-04,Cafe,-3.00\n`,
     "second.csv",
   );
   await expect(

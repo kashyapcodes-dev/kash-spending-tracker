@@ -20,7 +20,7 @@ export default defineConfig({
   // Runs the production build (turbo's test:e2e depends on build) against a throwaway database.
   webServer: [
     {
-      command: "pnpm start",
+      command: "tsx e2e/create-db.ts && pnpm start",
       url: `http://localhost:${PORT}/api/v1/health`,
       reuseExistingServer: false,
       timeout: 60_000,
