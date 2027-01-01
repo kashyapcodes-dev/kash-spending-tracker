@@ -30,7 +30,7 @@
     "@eslint/js": "^9.23.0",
     "esbuild": "^0.28.2",
     "eslint": "catalog:",
-    "globals": "^15.14.0",
+    "globals": "^17.15.1",
     "jiti": "^2.4.2",
     "prettier": "catalog:",
     "tsx": "^4.19.2",
