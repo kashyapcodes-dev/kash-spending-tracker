@@ -11,7 +11,7 @@ CSV import with mapping and presets, a review queue, Plaid and SimpleFIN sync th
 
 ## Prompts
 
-1. > Before you do M7 it looks like M5 was skipped
+1. The owner pointed out that M5 appeared to have been missed and should be handled ahead of M7.
 
 ## What happened
 

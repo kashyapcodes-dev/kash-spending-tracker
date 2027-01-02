@@ -8,7 +8,7 @@ Read [CLAUDE.md](CLAUDE.md); it applies to humans and agents.
 
 - **Specs.** Every change belongs to a milestone in [`docs/specs`](docs/specs/README.md). The acceptance tests in the spec define done. If a spec is wrong, fix it in the same pull request.
 - **ADRs.** A choice a future contributor would have to rediscover gets a numbered file in [`docs/adr`](docs/adr/0000-template.md). Accepted ADRs are superseded, never edited. [ADR-0001](docs/adr/0001-foundational-decisions.md) decisions are not reopened by a pull request; open an issue.
-- **Devlog.** Each working session adds an entry in [`docs/devlog`](docs/devlog/0000-template.md): prompts, decisions, and what the agent got wrong.
+- **Devlog.** Each working session adds an entry in [`docs/devlog`](docs/devlog/0000-template.md): a summary of the prompts, decisions, and what the agent got wrong.
 
 ## Setup
 

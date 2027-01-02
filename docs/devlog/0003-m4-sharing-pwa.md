@@ -11,7 +11,7 @@ Implement M4 using dummy data and test accounts wherever the spec asks for a rea
 
 ## Prompts
 
-1. > Lets skip M3 for now and move on to M4. Use dummy data and a test account to move on
+1. The owner asked to defer M3, proceed to M4, and use made-up data and a test login so as not to be held up.
 
 ## What happened
 
@@ -25,9 +25,9 @@ Implement M4 using dummy data and test accounts wherever the spec asks for a rea
 
 [ADR-0009](../adr/0009-m4-sharing-and-pwa-choices.md).
 
-## "Use dummy data and a test account"
+## Standing in for a second person
 
-Taken as: do not wait for a second person or a phone. Every "real person" step is two Playwright browser contexts with generated `@example.test` addresses; the dev seed now makes Sam an editor on Alex's budget through the real invite flow. **This is not the same as the devlog prompt** (a real second person on their own phone, airplane mode, a bug that only shows on a real device). None of that happened and none of it is claimed.
+The request about test data was taken as: do not wait for a second person or a phone. Every "real person" step is two Playwright browser contexts with generated `@example.test` addresses; the dev seed now makes Sam an editor on Alex's budget through the real invite flow. **This is not the same as the devlog prompt** (a real second person on their own phone, airplane mode, a bug that only shows on a real device). None of that happened and none of it is claimed.
 
 ## Agent mistakes and corrections
 

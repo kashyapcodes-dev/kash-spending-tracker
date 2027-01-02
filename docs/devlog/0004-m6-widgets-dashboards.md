@@ -11,8 +11,8 @@ Implement M6: a query DSL executor, widget renderers, per-user dashboards, templ
 
 ## Prompts
 
-1. > Oh my bad we should have skipped the mobile ones for now. Its fine lets move on to M6/M7
-2. > keep going
+1. The owner noted that the mobile work should also have been deferred, and asked to continue with M6 and M7.
+2. The owner asked the agent to continue.
 
 ## What happened
 

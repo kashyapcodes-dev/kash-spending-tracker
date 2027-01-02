@@ -11,8 +11,8 @@ The product agent: chat with tools over the budget, proposals a person approves,
 
 ## Prompts
 
-1. > Before you do M7 it looks like M5 was skipped
-2. > Sounds good move on to m7
+1. The owner pointed out that M5 appeared to have been missed and should be handled ahead of M7.
+2. The owner then agreed to proceed with M7.
 
 ## What happened
 

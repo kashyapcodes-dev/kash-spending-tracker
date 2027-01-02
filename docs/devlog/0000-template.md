@@ -11,7 +11,7 @@ One or two sentences.
 
 ## Prompts
 
-The prompts given to the agent, verbatim, in order. Trim secrets and personal data only.
+A summary of the prompts given to the agent, in order, written in the third person in your own words. Do not quote them. Leave out secrets and personal data.
 
 ## What happened
 

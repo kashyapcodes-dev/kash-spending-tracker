@@ -6,7 +6,7 @@
 
 ## Prompts
 
-1. "Bring what's on the feat/m9-security branch into main, properly built and tested. [...] Ask before removing or reworking [the ledger] code."
+1. The owner asked for the work on the `feat/m9-security` branch to be brought into `main`, properly built and tested, and to be consulted before the ledger code was removed or reworked.
 
 ## What happened
 

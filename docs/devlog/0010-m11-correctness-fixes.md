@@ -7,7 +7,7 @@
 
 ## Prompts
 
-1. "Implement Spec M11 in this repo under docs/specs/M11/SPEC.md"
+1. The owner asked for the M11 spec to be implemented.
 
 ## What happened
 

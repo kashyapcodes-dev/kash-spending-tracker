@@ -11,11 +11,12 @@ Make `CLAUDE.md` true from a fresh clone: track `docs/specs`, `docs/adr` and `do
 
 ## Prompts
 
-The owner's messages to the coordinating session, as relayed to the agent:
+The owner's messages to the coordinating session, summarised from what was relayed to the agent:
 
-1. > I merged it. Go ahead and close 18 and continue working on the rest with the refinery
-2. > go ahead keep going autonomously
-3. > push it yourself you can work autonomously here
+1. After a merge, the owner asked for issue 18 to be closed and for the refinery to carry on with the remaining work.
+2. The owner asked for the work to continue without further check-ins.
+3. The owner let the agent do the push itself.
+4. Later, the owner asked that the public repository not quote them.
 
 ## What happened
 
@@ -23,6 +24,7 @@ The owner's messages to the coordinating session, as relayed to the agent:
 2. The files existed only on the owner's machine. They were committed to a `docs-import` branch and pushed, then checked out from it into the task branch.
 3. Read every devlog entry and scanned `docs/` for keys, passwords, access URLs, bank data, emails and other personal details. Nothing found that blocks publishing.
 4. Removed the `docs/*` ignore rule, ran Prettier over `docs/`, reworded the local env file sentence in `CLAUDE.md` and corrected a comment in `tools/check-repo.ts`.
+5. Replaced the quoted prompts in the devlog with summaries, and changed the template, `CLAUDE.md`, `README.md` and `CONTRIBUTING.md` to ask for summaries (task 19-B1).
 
 ## Decisions
 
@@ -31,6 +33,7 @@ The owner's messages to the coordinating session, as relayed to the agent:
 ## Agent mistakes and corrections
 
 - Two links pointed to a Chrome e2e runbook under `docs/testing/`, which was never imported. Caught by `pnpm check:repo`; the links became plain text saying the runbook is not in the repository.
+- Devlog entries, this one included, reproduced the owner's prompts word for word because the template asked for that, and the publication review did not question it. The owner raised it.
 
 ## Verification
 

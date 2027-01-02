@@ -11,7 +11,7 @@ Check the repository against every spec marked implemented: the automated suites
 
 ## Prompts
 
-1. "You are responsible for auditing and checking this repo against the specs found in @specs. Almost all of them have been implemented so only audit the ones that are marked as completed. In addition to the code/test audit you also have chrom plugin for verifying the actual functionality itself. When you are running e2e tests in chrome, document them so they become repeatable."
+1. The owner asked for an audit of the repository against the specs marked complete: code, tests and a hands-on browser check with the Chrome plugin, with the browser runs written down so they can be repeated.
 
 ## What happened
 

@@ -13,7 +13,7 @@ Turn the roadmap agreed in an earlier planning session into a new repository con
 
 The session started in the original (private) app's repository, in plan mode, with a roadmap document from the earlier planning session as input.
 
-1. > Use this plan and execute the inital steps of setting up a new repo with relevant specs generated - (path to the roadmap document)
+1. The owner asked for the new repository to be started from the earlier roadmap document, with its specs written.
 
 2. The agent asked four questions before planning. The answers:
    - Where should the repo be created? → a sibling folder named `kash-spending-tracker`.
@@ -37,7 +37,7 @@ The session started in the original (private) app's repository, in plan mode, wi
 
 Made by the owner before this session and recorded in [ADR-0001](../adr/0001-foundational-decisions.md).
 
-Made by the agent in this session, as the roadmap instructed ("resolve via ADR, do not ask the owner"). These have not been reviewed by a human yet:
+Made by the agent in this session, following the roadmap, which said to settle open points in ADRs without consulting the owner. These have not been reviewed by a human yet:
 
 - [ADR-0002](../adr/0002-transactions-table.md): one `transactions` table with a type; money as integer cents; calendar dates; UUID keys.
 - [ADR-0003](../adr/0003-widget-query-dsl.md): a closed JSON query shape, with the budget injected by the server.

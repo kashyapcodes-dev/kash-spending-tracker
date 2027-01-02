@@ -11,7 +11,7 @@ Find and close security gaps in the M9 spec itself, before any M9 code is writte
 
 ## Prompts
 
-- "Work on the M9 spec to resolve the security holes"
+- The owner asked for the M9 spec to be revised so that its security gaps were closed.
 
 ## What happened
 
@@ -33,7 +33,7 @@ Read the spec against the threat model it claims to cover. Patched the spec only
 
 ## Implementation (same day, branch `feat/m9-security`)
 
-Prompts: "Yes work on implementing the changes", then "remove/compact your context of the work that was completed and only leave the in flight work. Don't stop until M9 is completed to the best of your abilities".
+Prompts, summarised: a go-ahead to implement, then a request to trim the working context down to unfinished items and keep going until M9 was as complete as the agent could make it.
 
 ### Finding to test map (M9-M-3)
 

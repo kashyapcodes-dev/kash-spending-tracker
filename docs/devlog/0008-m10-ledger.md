@@ -11,7 +11,7 @@ Implement the M10 spec end to end (schema and backfill, services, contract, API,
 
 ## Prompts
 
-- "Work on the M10 spec now. Implement and test it thoroughly"
+- The owner asked for the M10 spec to be implemented and tested in depth.
 
 ## What happened
 

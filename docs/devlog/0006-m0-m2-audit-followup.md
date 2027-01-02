@@ -11,8 +11,8 @@ Close the gaps an audit found in M0 to M2. CI and seed data were left to the own
 
 ## Prompts
 
-1. > Audit M0-M6/7 for any missing features and what the agents have missed. ONLY AUDIT, no changes.
-2. > Can you work on the gaps from M0-M2 that you identified. I will handle the CI server and seed data later
+1. The owner asked for a report-only review of the milestones so far, looking for missing features and oversights.
+2. The owner asked for the M0 to M2 gaps in that report to be fixed, keeping the CI server and seed data to handle personally later.
 
 ## What happened
 
