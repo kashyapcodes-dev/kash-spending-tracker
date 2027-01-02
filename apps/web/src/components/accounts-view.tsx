@@ -279,7 +279,7 @@ export function AccountsView({ budgetId }: { budgetId: string }) {
                     {money(a.openingBalanceCents)} on {a.openingDate}
                   </td>
                   <td
-                    className={`text-right font-semibold ${a.balanceCents < 0 ? "text-red-700" : ""}`}
+                    className={`text-right font-semibold ${a.balanceCents < 0 ? "text-danger" : ""}`}
                     data-testid={`balance-${a.name}`}
                   >
                     {money(a.balanceCents)}

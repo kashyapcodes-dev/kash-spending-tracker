@@ -23,8 +23,8 @@ function thisMonth() {
 }
 
 export const RESULT_TONE: Record<LedgerResult, string> = {
-  surplus: "text-emerald-700",
-  deficit: "text-red-700",
+  surplus: "text-success",
+  deficit: "text-danger",
   even: "text-muted-foreground",
 };
 
@@ -187,7 +187,7 @@ export function LedgerView({ budgetId }: { budgetId: string }) {
                       <td className="text-right">{money(a.inCents)}</td>
                       <td className="text-right">{money(a.outCents)}</td>
                       <td
-                        className={`text-right font-semibold ${a.endBalanceCents < 0 ? "text-red-700" : ""}`}
+                        className={`text-right font-semibold ${a.endBalanceCents < 0 ? "text-danger" : ""}`}
                         data-testid={`ledger-end-${a.name}`}
                       >
                         {money(a.endBalanceCents)}

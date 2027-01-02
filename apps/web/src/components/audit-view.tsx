@@ -29,7 +29,7 @@ export function AuditView({ budgetId }: { budgetId: string }) {
             <span>{e.event.replace("_", " ")}</span>
             {e.tool ? <code>{e.tool}</code> : null}
             <span>{e.origin}</span>
-            <span className={e.outcome === "ok" ? "" : "text-red-600"}>
+            <span className={e.outcome === "ok" ? "" : "text-danger"}>
               {e.outcome}
             </span>
           </li>

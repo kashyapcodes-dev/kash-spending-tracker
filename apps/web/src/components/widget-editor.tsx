@@ -93,7 +93,7 @@ export function WidgetEditor({
       aria-label="Edit widget"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
     >
-      <div className="flex max-h-full w-full max-w-3xl flex-col gap-3 overflow-auto rounded-lg bg-background p-4">
+      <div className="flex max-h-full w-full max-w-3xl flex-col gap-3 overflow-auto rounded-lg border border-border bg-background p-4">
         <div className="flex gap-2">
           <Button
             type="button"
@@ -201,7 +201,7 @@ export function WidgetEditor({
           <div className="flex flex-col gap-2">
             <textarea
               aria-label="Widget JSON"
-              className="h-64 w-full rounded-md border border-border bg-background p-2 font-mono text-xs"
+              className="h-64 w-full rounded-md border border-input bg-background p-2 font-mono text-xs"
               value={json}
               onChange={e => setJson(e.target.value)}
             />

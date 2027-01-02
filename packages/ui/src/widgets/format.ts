@@ -15,16 +15,11 @@ export function formatValue(
   return f.format(value / 10 ** digits);
 }
 
-export const COLORS = [
-  "#2563eb",
-  "#16a34a",
-  "#d97706",
-  "#dc2626",
-  "#7c3aed",
-  "#0891b2",
-  "#db2777",
-  "#65a30d",
-];
+/** Series colors: theme tokens, so charts switch with the theme without re-rendering. */
+export const COLORS = Array.from(
+  { length: 8 },
+  (_, i) => `var(--chart-${i + 1})`,
+);
 
 export function daysInRange(r: { from: string; to: string }): number {
   const ms = (d: string) => Date.parse(`${d}T00:00:00Z`);

@@ -1,15 +1,95 @@
 @import "tailwindcss";
 @source "../../../../packages/ui/src";
 
+/* Theme tokens. The system setting picks dark unless data-theme says otherwise. The two dark
+   blocks must stay identical (theme-css.test.ts). */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --border: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+  --muted: #f5f5f5;
+  --muted-foreground: #707070;
+  --primary: #171717;
+  --primary-foreground: #fafafa;
+  --border: #e5e5e5;
+  --ring: #8c8c8c;
+  --input: #8c8c8c;
+  --danger: #b91c1c;
+  --danger-soft: #fef2f2;
+  --danger-border: #fca5a5;
+  --success: #15803d;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --warning-border: #fbbf24;
+  --info: #0369a1;
+  --chart-1: #2563eb;
+  --chart-2: #16a34a;
+  --chart-3: #b45309;
+  --chart-4: #dc2626;
+  --chart-5: #7c3aed;
+  --chart-6: #0891b2;
+  --chart-7: #db2777;
+  --chart-8: #4d7c0f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --background: #111111;
+    --foreground: #fafafa;
+    --muted: #222222;
+    --muted-foreground: #a3a3a3;
+    --primary: #e5e5e5;
+    --primary-foreground: #171717;
+    --border: #333333;
+    --ring: #8a8a8a;
+    --input: #737373;
+    --danger: #f87171;
+    --danger-soft: #2a1414;
+    --danger-border: #7f1d1d;
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --warning-soft: #2a2010;
+    --warning-border: #78500f;
+    --info: #38bdf8;
+    --chart-1: #60a5fa;
+    --chart-2: #4ade80;
+    --chart-3: #fbbf24;
+    --chart-4: #f87171;
+    --chart-5: #a78bfa;
+    --chart-6: #22d3ee;
+    --chart-7: #f472b6;
+    --chart-8: #a3e635;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #111111;
+  --foreground: #fafafa;
+  --muted: #222222;
+  --muted-foreground: #a3a3a3;
+  --primary: #e5e5e5;
+  --primary-foreground: #171717;
+  --border: #333333;
+  --ring: #8a8a8a;
+  --input: #737373;
+  --danger: #f87171;
+  --danger-soft: #2a1414;
+  --danger-border: #7f1d1d;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --warning-soft: #2a2010;
+  --warning-border: #78500f;
+  --info: #38bdf8;
+  --chart-1: #60a5fa;
+  --chart-2: #4ade80;
+  --chart-3: #fbbf24;
+  --chart-4: #f87171;
+  --chart-5: #a78bfa;
+  --chart-6: #22d3ee;
+  --chart-7: #f472b6;
+  --chart-8: #a3e635;
 }
 
 @theme inline {
@@ -21,6 +101,23 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-border: var(--border);
   --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-border: var(--warning-border);
+  --color-info: var(--info);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
 }
 
 body {
@@ -44,4 +141,45 @@ body {
   label:has(> input[type="checkbox"]) {
     min-height: 44px;
   }
+}
+
+/* Third-party widgets that ship light-only colors: recharts and react-grid-layout.
+   !important only where recharts sets inline styles. */
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
+  stroke: var(--muted-foreground);
+}
+.recharts-cartesian-axis-tick-value {
+  fill: var(--muted-foreground);
+}
+.recharts-cartesian-grid line {
+  stroke: var(--border);
+}
+.recharts-legend-item-text {
+  color: var(--foreground) !important;
+}
+.recharts-default-tooltip {
+  background-color: var(--background) !important;
+  border-color: var(--border) !important;
+}
+.recharts-tooltip-label,
+.recharts-tooltip-item {
+  color: var(--foreground) !important;
+}
+.recharts-rectangle.recharts-tooltip-cursor {
+  fill: var(--muted);
+}
+.recharts-curve.recharts-tooltip-cursor {
+  stroke: var(--muted-foreground);
+}
+.recharts-pie-sector path,
+.recharts-active-dot circle {
+  stroke: var(--background);
+}
+/* Outranks the stylesheets the dashboard imports after this one. */
+.react-grid-layout .react-grid-item > .react-resizable-handle {
+  background-image: none;
+}
+.react-grid-layout .react-grid-item > .react-resizable-handle::after {
+  border-color: var(--muted-foreground);
 }

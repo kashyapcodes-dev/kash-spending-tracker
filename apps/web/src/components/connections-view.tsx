@@ -163,7 +163,7 @@ export function ConnectionsView({ budgetId }: { budgetId: string }) {
               : "Not synced yet"}
           </p>
           {c.lastError ? (
-            <p className="text-sm text-red-600">{c.lastError}</p>
+            <p className="text-sm text-danger">{c.lastError}</p>
           ) : null}
           <ul className="flex flex-col gap-1">
             {c.accounts.map(a => (

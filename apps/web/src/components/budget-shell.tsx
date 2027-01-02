@@ -92,7 +92,7 @@ export function BudgetShell({
       {!online ? (
         <p
           role="status"
-          className="mb-4 rounded-md bg-amber-100 p-2 text-sm text-amber-900"
+          className="mb-4 rounded-md bg-warning-soft p-2 text-sm text-warning"
         >
           Offline. Showing saved data
           {cachedAt ? ` from ${new Date(cachedAt).toLocaleString()}` : ""}.

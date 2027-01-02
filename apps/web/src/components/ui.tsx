@@ -5,7 +5,7 @@ export function Input({ className, ...props }: React.ComponentProps<"input">) {
   return (
     <input
       className={cn(
-        "h-9 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
       {...props}
@@ -20,7 +20,7 @@ export function Select({
   return (
     <select
       className={cn(
-        "h-9 w-full rounded-md border border-border bg-background px-2 text-sm",
+        "h-9 w-full rounded-md border border-input bg-background px-2 text-sm",
         className,
       )}
       {...props}
@@ -54,7 +54,7 @@ export function Field({
 
 export function ErrorText({ children }: { children?: React.ReactNode }) {
   return children ? (
-    <p role="alert" className="text-sm text-red-600">
+    <p role="alert" className="text-sm text-danger">
       {children}
     </p>
   ) : null;

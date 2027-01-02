@@ -373,7 +373,7 @@ export function ImportView({ budgetId }: { budgetId: string }) {
                 {parsed?.error.issues[0]?.message ?? "Finish the mapping."}
               </p>
             ) : preview?.ok === false ? (
-              <ul className="text-sm text-red-600">
+              <ul className="text-sm text-danger">
                 {preview.issues.slice(0, 5).map((i, n) => (
                   <li key={n}>{i.message}</li>
                 ))}
@@ -393,7 +393,7 @@ export function ImportView({ budgetId }: { budgetId: string }) {
                   ))}
                 </ul>
                 {preview.issues.length > 0 ? (
-                  <p className="text-sm text-amber-700">
+                  <p className="text-sm text-warning">
                     {preview.issues.length} row(s) will be skipped or flagged.
                   </p>
                 ) : null}
