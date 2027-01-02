@@ -109,7 +109,6 @@ const LITERAL =
 const ALLOWED_FILES = [
   "apps/web/src/lib/theme-colors.ts",
   "apps/web/src/app/manifest.ts",
-  "apps/web/src/app/layout.tsx",
   "apps/web/src/sw/sw.ts",
 ];
 
