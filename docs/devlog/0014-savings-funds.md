@@ -34,14 +34,26 @@ Summarised.
 ## Agent mistakes and corrections
 
 - The first definition of owed back lowered it for every refund, so a refund paid into the fund account raised available twice: once through the balance and once through owed back. Both design drafts flagged it, and the rule was changed at plan approval.
+- The transfer suggestions could pair savings with the credit card: two of six staging orders failed in the new test before the fix.
+- Interpolating local SQL fragments for refunds tripped the source scan that guards agent queries (M6-AZ-6); the fragments were inlined.
+- A new route file had formatting drift, caught by `format:check`.
+- Editing a row inline in a deactivated category silently cleared the category; found while adding refund entry and fixed.
 - The end-to-end check found the fund panel stuck on "Loading funds" after changing the period quickly: an older request answered last and replaced the newer figures. The shared `useLoad` hook now keeps only the latest request, which covers every screen that uses it.
+- The proposal card showed a proposed refund create or delete like an expense, so an approver could not tell which way the money went. The coding task noted it as a follow-up and the milestone review raised it as a bug; refund rows now carry the same "Refund" label as the Expenses list.
+- The new spec section left one endpoint row outside its table in the M10 spec; the review caught it.
 
 ## Verification
 
-The repository's `.sr-checks` (lint, typecheck, unit and security tests, build, format and repository checks) and the full Playwright suite, 76 tests.
+The repository's `.sr-checks` (lint, typecheck, unit and security tests, build, format and repository checks) and the full Playwright suite, 77 tests. One run failed a bank sync test (`M5-E-3`) that this work does not touch and passed on rerun.
+
+QA ran every acceptance criterion on the built app from a fresh clone, including an upgrade of existing data from the previous schema. Docker Desktop stopped during that run; the remaining product runs used a temporary local Postgres.
 
 ## Next
 
-The milestone review.
+Minor review findings left open:
 
-The review found that the proposal card showed a proposed refund create or delete like an expense, so an approver could not tell which way the money went. Refund rows now carry the same "Refund" label as the Expenses list.
+- Years before a fund started still show its opening balance and a plan.
+- A failed account load hides the fund linking section without an error.
+- ADR-0019 says rows are read from the start date, but all dates are loaded and filtered in the calculation.
+- The "expense side" and refund sign rules are repeated in a few places, and some fund types lack docstrings.
+- A card refund imported with a built-in CSV preset needs "Import income too" ticked.

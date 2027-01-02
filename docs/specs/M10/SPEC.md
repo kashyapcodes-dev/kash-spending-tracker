@@ -1,6 +1,6 @@
 # M10: Ledger
 
-- **Status:** Implemented 2026-11-17 (devlog 0008). Derived from the plan approved 2026-11-16; the spec was corrected where implementation showed it incomplete (see Implementation notes).
+- **Status:** Implemented 2026-11-17 (devlog 0008). Derived from the plan approved 2026-11-16; the spec was corrected where implementation showed it incomplete (see Implementation notes). Extended 2027-01-02 with savings funds and refunds (issue 21), done (devlog 0014).
 - **Depends on:** M1, M5, M6, M7
 - **ADRs:** [0001](../../adr/0001-foundational-decisions.md), [0002](../../adr/0002-transactions-table.md), [0003](../../adr/0003-widget-query-dsl.md), [0014](../../adr/0014-database-roles-and-composite-keys.md). New ADR: [0015](../../adr/0015-ledger-accounts-and-transfers.md).
 
@@ -109,6 +109,7 @@ Decisions made while building, recorded here so the spec stays true (ADR-0015 ha
 - **Transfer suggestions.** When a row is staged, a pending row in another account with the opposite direction, the same amount and a date within three days is suggested as the other side; both rows point at each other. A `savings` account is never paired with a `credit` account (issue 21): money saved for a purpose returns to checking and checking pays the card, and with equal amounts days apart the two moves must not be matched across them. Such a payment can still be recorded by hand. Accepting one with `transferAccountId` records one transfer and dismisses the other. A bank row that matches an already recorded transfer on its account is flagged as a likely duplicate. Accepting both sides as transfers in one request is refused (`422`).
 - **Category kind.** Checked in the service on every write (manual, CSV accept, proposals at creation and at approval). A stale staged suggestion of the wrong kind is dropped at accept; an explicit one is `422`. Not enforced by a database constraint.
 - **Backfill.** A category used by both income and expense rows is split: the income rows move to a new income category of the same name, so no row loses its category. ADR-0015's "existing income keeps no category" assumed income had none; the M1 API allowed it.
+- **Owed back and refunds (issue 21).** The first plan lowered owed back for every refund, which counted a refund paid into the fund account twice. It now leaves owed back unchanged (changed at plan approval; ADR-0019).
 - **Foreign keys.** Transactions reference accounts with `NO ACTION`, not `RESTRICT`: RESTRICT fires mid-cascade and would block deleting a budget.
 
 ## Acceptance tests
