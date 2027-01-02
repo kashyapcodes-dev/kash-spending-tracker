@@ -470,7 +470,12 @@ for (const scheme of SCHEMES) {
         await expect(
           widget(page, "Empty").getByText("No data in this range"),
         ).toBeVisible();
-        await expect(page.locator(".recharts-legend-wrapper")).toHaveCount(2);
+        await expect(page.locator(".recharts-legend-wrapper")).toHaveCount(3);
+        // A compared chart says which series is which.
+        for (const title of ["Bar", "Line"])
+          await expect(
+            widget(page, title).locator(".recharts-legend-item-text"),
+          ).toContainText(["Previous period", "This period"]);
         await page.waitForLoadState("networkidle");
         await scan(page, "widgets as charts");
         // axe cannot judge legend text beside its swatch; it takes the body text color.
@@ -483,7 +488,7 @@ for (const scheme of SCHEMES) {
           await expect(text).toHaveCSS("color", body);
         await scanTooltip(page, "Pie", ".recharts-pie-sector");
         await scanTooltip(page, "Bar", ".recharts-bar-rectangle");
-        await scanTooltip(page, "Line", ".recharts-surface");
+        await scanTooltip(page, "Line", ".recharts-cartesian-grid");
 
         // Table view.
         for (const title of ["Pie", "Bar", "Line"])

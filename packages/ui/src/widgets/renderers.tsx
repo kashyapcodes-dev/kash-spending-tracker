@@ -209,6 +209,7 @@ export function BarRenderer(p: RendererProps) {
 
 export function LineRenderer(p: RendererProps) {
   const fmt = money(p);
+  const showCompare = p.spec.display.showCompare && p.result.compare;
   const data = p.result.series.map((s, i) => ({
     label: s.label,
     value: s.value,
@@ -232,7 +233,7 @@ export function LineRenderer(p: RendererProps) {
               stroke={COLORS[0]}
               dot={false}
             />
-            {p.spec.display.showCompare && p.result.compare ? (
+            {showCompare ? (
               <Line
                 type="monotone"
                 dataKey="before"
@@ -241,6 +242,7 @@ export function LineRenderer(p: RendererProps) {
                 dot={false}
               />
             ) : null}
+            {showCompare || p.spec.display.showLegend ? <Legend /> : null}
           </LineChart>
         </ResponsiveContainer>
       }
