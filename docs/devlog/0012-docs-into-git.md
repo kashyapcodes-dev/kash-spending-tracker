@@ -34,10 +34,13 @@ The owner's messages to the coordinating session, summarised from what was relay
 
 - Two links pointed to a Chrome e2e runbook under `docs/testing/`, which was never imported. Caught by `pnpm check:repo`; the links became plain text saying the runbook is not in the repository.
 - Devlog entries, this one included, reproduced the owner's prompts word for word because the template asked for that, and the publication review did not question it. The owner raised it.
+- The reviewer's first CI run on the final branch failed in two places outside this diff: the M5-E-3 end-to-end test (likely a race between the page opening and the sync worker) and an emulator crash in the arm64 Docker build. Rerunning the failed jobs passed. The race is not fixed.
 
 ## Verification
 
-`pnpm check:repo`, `pnpm format:check` and the repository's `.sr-checks` on the task branch. CI on the pull request had not run when this was written.
+`pnpm check:repo`, `pnpm format:check` and the repository's `.sr-checks` on the task branch. Review and QA passed on the milestone branch, with all eight acceptance criteria verified from a fresh clone. CI was green on that head after the reruns. QA did not rerun the database or end-to-end tests locally and relied on CI for them.
+
+Review also left minor points open: stale names in `tools/check-repo.ts`, duplicate ADR 0012 and devlog 0006 numbers, and a stale sentence about account limits in ADR-0013.
 
 ## Next
 
