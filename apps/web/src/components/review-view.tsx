@@ -12,6 +12,25 @@ import { useBudget, useLoad } from "@/components/use-budget";
 /** Marks a category picker value as "a refund of this category". */
 const REFUND = "refund:";
 
+/** A bank sync runs in the background, so rows can arrive while this page is open. */
+const REFRESH_MS = 5_000;
+
+/**
+ * While rows are on screen, later arrivals are held back so that nothing moves under the user or
+ * joins a bulk action unseen. With none on screen, everything shows at once.
+ */
+function useHeldArrivals(rows: Staged[]) {
+  const [admitted, setAdmitted] = useState<ReadonlySet<string>>(new Set());
+  const admit = () => setAdmitted(new Set(rows.map(r => r.id)));
+  let shown = rows.filter(r => admitted.has(r.id));
+  if (shown.length === 0 && rows.length > 0) {
+    // Set during render, so that no frame shows rows that are not yet admitted.
+    admit();
+    shown = rows;
+  }
+  return { shown, held: rows.length - shown.length, reveal: admit };
+}
+
 const msg = (e: unknown) =>
   e instanceof Error ? e.message : "Something went wrong";
 
@@ -25,10 +44,12 @@ export function ReviewView({ budgetId }: { budgetId: string }) {
         query: { status: "pending", limit: 200 },
       }),
     [budgetId],
+    { refreshMs: REFRESH_MS },
   );
   const batches = useLoad(
     () => api.listImportBatches({ params: { budgetId } }),
     [budgetId],
+    { refreshMs: REFRESH_MS },
   );
   const cats = useLoad(
     () => api.listCategories({ params: { budgetId } }),
@@ -48,7 +69,11 @@ export function ReviewView({ budgetId }: { budgetId: string }) {
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
 
-  const items = queue.data?.items ?? [];
+  const {
+    shown: items,
+    held,
+    reveal,
+  } = useHeldArrivals(queue.data?.items ?? []);
   const groups = useMemo(() => {
     const m = new Map<string, Staged[]>();
     for (const s of items) m.set(s.batchId, [...(m.get(s.batchId) ?? []), s]);
@@ -124,7 +149,15 @@ export function ReviewView({ budgetId }: { budgetId: string }) {
 
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold">Review</h1>
+      {/* The control sits beside the heading so that its appearing moves no row. */}
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">Review</h1>
+        {held > 0 ? (
+          <Button size="sm" variant="outline" onClick={reveal}>
+            Show {held} new {held === 1 ? "row" : "rows"}
+          </Button>
+        ) : null}
+      </div>
       <ErrorText>{error}</ErrorText>
       {notice ? (
         <p role="status" className="text-sm">

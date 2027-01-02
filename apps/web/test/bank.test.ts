@@ -47,7 +47,7 @@ const queue = (budgetId: string, status = "pending", user: TestUser = owner) =>
   }).then(r => r.body.items as any[]);
 
 beforeAll(async () => {
-  bank().queue.length = 0; // drop the preloaded KASH_FAKE_BANK transactions
+  bank().firstSync = null; // drop the preloaded KASH_FAKE_BANK transactions
   [owner, editor, other] = await Promise.all([
     createUser("o"),
     createUser("e"),

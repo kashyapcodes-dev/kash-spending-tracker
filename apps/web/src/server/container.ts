@@ -93,7 +93,7 @@ export function getContainer(): Container {
   if (config.KASH_FAKE_BANK) {
     const bank = (fakeBank = new FakeBank());
     const today = new Date().toISOString().slice(0, 10);
-    bank.queue.push({
+    bank.firstSync = {
       added: [
         fakeTx({
           externalId: "fk-1",
@@ -118,7 +118,7 @@ export function getContainer(): Container {
       modified: [],
       removedIds: [],
       nextCursor: "fake-1",
-    });
+    };
     providers.plaid = bank.provider("plaid");
     providers.simplefin = bank.provider("simplefin");
   } else {

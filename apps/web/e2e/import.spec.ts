@@ -55,6 +55,77 @@ test("M5-E-1 and E-2 map, preview, save preset, review, accept; same header reus
   await expect(page.getByTestId("import-result")).toContainText("1 row(s)");
 });
 
+// A bank sync runs in the background, so its rows can land after Review is already on screen.
+test("M5-E-3 rows staged while Review is open appear without a reload", async ({
+  page,
+}) => {
+  const { budgetId } = await signUp(page, "m5e3live");
+  await page.goto(`/b/${budgetId}/review`);
+  await expect(page.getByText("Nothing to review.")).toBeVisible();
+
+  const other = await page.context().newPage();
+  await other.goto(`/b/${budgetId}/import`);
+  await upload(other, csv("Date,Payee,Amt"));
+  await other.getByRole("button", { name: "Send to review" }).click();
+  await expect(other.getByTestId("import-result")).toContainText(
+    "2 row(s) are waiting",
+  );
+
+  await expect(page.getByTestId("staged-row")).toHaveCount(2, {
+    timeout: 15_000,
+  });
+  // The batch heading arrives with the rows.
+  await expect(page.getByRole("heading", { name: /bank\.csv/ })).toBeVisible();
+});
+
+// Rows the user has not looked at must not move the ones they have, or be accepted with them.
+test("M5-E-3 rows arriving on a Review page that shows rows wait to be revealed", async ({
+  page,
+}) => {
+  const { budgetId } = await signUp(page, "m5e3held");
+  const other = await page.context().newPage();
+  const send = async (text: string, name: string) => {
+    await other.goto(`/b/${budgetId}/import`);
+    await upload(other, text, name);
+    await other.getByRole("button", { name: "Send to review" }).click();
+    await expect(other.getByTestId("import-result")).toContainText(
+      "2 row(s) are waiting",
+    );
+  };
+  await send(csv("Date,Payee,Amt"), "bank.csv");
+  await page.goto(`/b/${budgetId}/review`);
+  const rows = page.getByTestId("staged-row");
+  await expect(rows).toHaveCount(2);
+  const before = await rows.first().boundingBox();
+
+  // Dated earlier than the rows on screen, so they would sort above them.
+  await send(
+    `Date,Payee,Amt\n${month}-01,Cafe,-3.00\n${month}-01,Bookshop,-9.00\n`,
+    "later.csv",
+  );
+  const reveal = page.getByRole("button", { name: "Show 2 new rows" });
+  await expect(reveal).toBeVisible({ timeout: 15_000 });
+  await expect(rows).toHaveCount(2);
+  expect(await rows.first().boundingBox()).toEqual(before);
+
+  await reveal.click();
+  await expect(rows).toHaveCount(4);
+  await expect(reveal).toHaveCount(0);
+
+  await send(
+    `Date,Payee,Amt\n${month}-04,Florist,-4.00\n${month}-04,Grocer,-6.00\n`,
+    "third.csv",
+  );
+  await expect(reveal).toBeVisible({ timeout: 15_000 });
+  await page
+    .getByRole("button", { name: "Accept all without duplicates" })
+    .click();
+  await expect(page.getByText("Accepted 4 transaction(s).")).toBeVisible();
+  // With nothing left on screen, what was held back appears by itself.
+  await expect(rows).toHaveCount(2);
+  await expect(reveal).toHaveCount(0);
+});
+
 test("M5-E-3 fake bank: connect, sync, review, dismiss the duplicate, accept the rest", async ({
   page,
 }) => {

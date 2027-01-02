@@ -147,6 +147,10 @@ Back up `docker/.env` separately. Losing `AUTH_SECRET` signs everyone out. From 
 ## Troubleshooting
 
 - **The `app` container exits immediately.** Read `docker compose -f docker/compose.yml logs app`. A configuration error lists each bad variable, for example `AUTH_SECRET: is still the placeholder value`.
+- **`password authentication failed for user "kash_migrator"` (or `"kash_app"`), with `Role "kash_migrator" does not exist` (or `"kash_app"`) in the database log.** A current image names `kash_migrator`, because it migrates before it starts; an older image, or `AUTO_MIGRATE=false`, names `kash_app`. The database roles are created only on the first start with an empty database volume, so a volume from before they were added never gets them. Either:
+  - **Keep your data:** add the roles with the SQL under [Database roles and security settings](#database-roles-and-security-settings-m9).
+  - **Start over:** `docker compose -f docker/compose.yml down -v`, then `docker compose -f docker/compose.yml up -d --wait`. **This deletes all data.**
+- **Migrations fail with `permission denied for database kash` (code `42501`, at `CREATE SCHEMA IF NOT EXISTS "drizzle"`).** Docker may be reusing an older app image. Pull the current one with `docker compose -f docker/compose.yml pull app` and run `docker compose -f docker/compose.yml up -d --wait`, or build from your checkout with `docker compose -f docker/compose.yml up -d --wait --build`.
 - **"Cross-site request refused" or sign-in does nothing.** `APP_URL` does not match the address in your browser (scheme, host and port).
 - **An invite email never arrives.** SMTP is not configured or the send failed. The page that creates the invite says so; copy the link from there.
 - **"Too many requests" on invite links.** Limits are per client address; check that your reverse proxy sets `X-Forwarded-For`.
@@ -163,20 +167,63 @@ Kash is AGPL-3.0. The app footer links to the source of the running version, as 
 
 A new install creates three database roles on first start (`docker/initdb/01-roles.sh`): `kash_migrator` (owns the schema and runs migrations), `kash_app` (the running app: row reads and writes only, no DDL, not a superuser) and `kash_jobs` (pg-boss, its own schema). `docker/setup-env.sh` generates a password for each.
 
-**Upgrading an existing install** keeps working: with `DATABASE_MIGRATION_URL` unset the app migrates as `DATABASE_URL` and logs a warning. To adopt the roles, run once as the Postgres admin (replace the passwords) and then set `DATABASE_URL`, `DATABASE_MIGRATION_URL` and `DATABASE_JOBS_URL` to the new roles:
+**Upgrading an existing install.** The bundled compose file already connects as the new roles, so a database volume created before them needs them added once. (An install that sets its own `DATABASE_URL` keeps working without them: with `DATABASE_MIGRATION_URL` unset the app migrates as `DATABASE_URL` and logs a warning.) Back up first, then save this as `adopt-roles.sql` and replace the passwords. With compose, use the values of `KASH_MIGRATOR_DB_PASSWORD`, `KASH_APP_DB_PASSWORD` and `KASH_JOBS_DB_PASSWORD` from `docker/.env`, or `POSTGRES_PASSWORD` for any that are not set there.
 
 ```sql
-CREATE ROLE kash_migrator LOGIN PASSWORD '...' NOSUPERUSER;
-CREATE ROLE kash_app LOGIN PASSWORD '...' NOSUPERUSER;
-CREATE ROLE kash_jobs LOGIN PASSWORD '...' NOSUPERUSER;
+CREATE ROLE kash_migrator LOGIN PASSWORD '...' NOSUPERUSER NOCREATEROLE NOCREATEDB;
+CREATE ROLE kash_app LOGIN PASSWORD '...' NOSUPERUSER NOCREATEROLE NOCREATEDB;
+CREATE ROLE kash_jobs LOGIN PASSWORD '...' NOSUPERUSER NOCREATEROLE NOCREATEDB;
+
+-- Hand the app's tables and types to kash_migrator.
+-- (REASSIGN OWNED does not work for the `kash` account.)
 ALTER SCHEMA public OWNER TO kash_migrator;
-REASSIGN OWNED BY kash TO kash_migrator;      -- tables, sequences and types
+ALTER SCHEMA drizzle OWNER TO kash_migrator;
+DO $$ DECLARE r record; BEGIN
+  FOR r IN
+    SELECT format('ALTER TABLE %I.%I OWNER TO kash_migrator', schemaname, tablename) AS q
+      FROM pg_tables WHERE schemaname IN ('public', 'drizzle')
+    UNION ALL
+    SELECT format('ALTER TYPE %s OWNER TO kash_migrator', oid::regtype)
+      FROM pg_type WHERE typnamespace = 'public'::regnamespace AND typtype = 'e'
+  LOOP EXECUTE r.q; END LOOP;
+END $$;
+
+REVOKE ALL ON DATABASE kash FROM PUBLIC;
 GRANT CONNECT, CREATE ON DATABASE kash TO kash_migrator;
 GRANT CONNECT, TEMPORARY ON DATABASE kash TO kash_app, kash_jobs;
+
+-- Migrations that already ran will not grant these again.
+GRANT USAGE ON SCHEMA public TO kash_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO kash_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO kash_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE kash_migrator IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO kash_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE kash_migrator IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO kash_app;
+
+-- pgboss holds only the job queue (pending jobs are dropped); the app rebuilds it.
+DROP SCHEMA IF EXISTS pgboss CASCADE;
 CREATE SCHEMA pgboss AUTHORIZATION kash_jobs;
+REVOKE ALL ON SCHEMA pgboss FROM PUBLIC;
 ```
 
-Restart the app: migration `0005` grants `kash_app` its table rights. Managed databases that will not let the migration create or alter roles can run the grants from the end of `packages/db/drizzle/0005_security_hardening.sql` by hand.
+Run it once as the Postgres admin, with the app stopped. With compose:
+
+```
+docker compose -f docker/compose.yml stop app
+docker compose -f docker/compose.yml up -d --wait db
+docker compose -f docker/compose.yml exec -T db psql -U kash -d kash -v ON_ERROR_STOP=1 --single-transaction < adopt-roles.sql
+docker compose -f docker/compose.yml up -d --wait
+```
+
+If the SQL stops with an error, nothing has changed. Fix the file and run it again:
+
+- `role "..." already exists` (left over from an earlier attempt): change `CREATE ROLE` to `ALTER ROLE` on the line of each role that exists. This also sets its password.
+- `schema "drizzle" does not exist` (migrations never ran on this volume): delete the `ALTER SCHEMA drizzle` line. The app creates that schema when it migrates.
+
+Compose sets `DATABASE_URL`, `DATABASE_MIGRATION_URL` and `DATABASE_JOBS_URL` to the new roles itself. In any other setup, point those three at them. Delete `adopt-roles.sql` afterwards, as it holds the passwords.
+
+Managed databases that will not let the migration create or alter roles can run the grants from the end of `packages/db/drizzle/0005_security_hardening.sql` by hand.
 
 **Reverse proxy.** Set `TRUSTED_PROXY` to `loopback` or the proxy's address range only when every request reaches Kash through that proxy; the right-most `X-Forwarded-For` entry outside the range is then the client. With the default `none`, forwarding headers are ignored and rate limits share one bucket per instance.
 
