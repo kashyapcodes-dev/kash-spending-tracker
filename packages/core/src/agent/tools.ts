@@ -15,6 +15,7 @@ import {
   uuidSchema,
   widgetSpecSchema,
   type Proposal,
+  transactionTypeSchema,
 } from "@kash/contract";
 import type { Actor } from "../authz";
 import type { Services } from "../services";
@@ -134,7 +135,7 @@ export const AGENT_TOOLS: AgentTool[] = [
     description: `List transactions matching filters, newest first. Returns at most ${MAX_ROWS} rows plus the total count of matches. Amounts are integer cents.`,
     kind: "read",
     input: z.strictObject({
-      type: z.enum(["expense", "income", "transfer"]).optional(),
+      type: transactionTypeSchema.optional(),
       accountId: uuidSchema.optional(),
       from: dateStringSchema.optional(),
       to: dateStringSchema.optional(),

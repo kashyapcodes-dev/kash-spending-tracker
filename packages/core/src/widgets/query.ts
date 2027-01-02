@@ -60,7 +60,9 @@ function conditions(
     lte(t.date, range.to),
   ];
   // Transfers are neither income nor expense: only a query that asks for them sees them (ADR-0015).
-  if (f.type) out.push(eq(t.type, f.type));
+  // "expense" means the expense side: purchases and the refunds that take them back.
+  if (f.type === "expense") out.push(inArray(t.type, ["expense", "refund"]));
+  else if (f.type) out.push(eq(t.type, f.type));
   else out.push(isFlow);
   if (f.accountId)
     out.push(
@@ -102,11 +104,33 @@ const keyExpr = {
 
 const valueExpr = {
   sum: sql<number>`coalesce(${sum(t.amountCents)}, 0)::bigint`,
-  // The shared ledger rule (FLOW_SIGN): +income, -expense, transfers 0.
+  // The shared ledger rule (FLOW_SIGN): +income and refunds, -expense, transfers 0.
   net: sql<number>`coalesce(sum(${netContribution}), 0)::bigint`,
   count: sql<number>`${count()}::bigint`,
   avg: sql<number>`coalesce(round(avg(${t.amountCents})), 0)::bigint`,
 } as const;
+
+/**
+ * The same, with refunds folded into the expense side: they lower `sum` and `avg` (net spending
+ * per purchase, 0 with no purchase), are not counted, and group by type as expense.
+ */
+const foldedKeyExpr = {
+  ...keyExpr,
+  type: sql<string>`case when ${t.type}::text = 'refund' then 'expense' else ${t.type}::text end`,
+} as const;
+
+const foldedValueExpr = {
+  ...valueExpr,
+  sum: sql<number>`coalesce(sum(case when ${t.type}::text = 'refund' then -${t.amountCents} else ${t.amountCents} end), 0)::bigint`,
+  count: sql<number>`(count(*) filter (where ${t.type}::text <> 'refund'))::bigint`,
+  avg: sql<number>`coalesce(round(sum(case when ${t.type}::text = 'refund' then -${t.amountCents} else ${t.amountCents} end) / nullif(count(*) filter (where ${t.type}::text <> 'refund'), 0)), 0)::bigint`,
+} as const;
+
+/** A query for `type: "refund"` describes the refunds themselves, so there they are plain rows. */
+const expressions = (type: TransactionsQuery["filters"]["type"]) =>
+  type === "refund"
+    ? { key: keyExpr, value: valueExpr }
+    : { key: foldedKeyExpr, value: foldedValueExpr };
 
 export async function categoryNames(
   ctx: BudgetContext,
@@ -166,8 +190,8 @@ async function grouped(
   names: Names,
 ): Promise<Point[]> {
   const where = and(...conditions(ctx, q.filters, range));
-  const measure = q.measure as keyof typeof valueExpr;
-  const value = valueExpr[measure];
+  const expr = expressions(q.filters.type);
+  const value = expr.value[q.measure as keyof typeof expr.value];
 
   if (q.groupBy === "none") {
     const [row] = await ctx.db.select({ value }).from(t).where(where);
@@ -175,7 +199,7 @@ async function grouped(
   }
 
   const group = q.groupBy;
-  const key = keyExpr[group];
+  const key = expr.key[group];
   const isTime =
     group === "day" ||
     group === "week" ||
@@ -321,12 +345,12 @@ export async function runTargetsQuery(
       ),
     );
   const actualRows = await ctx.db
-    .select({ key: t.categoryId, value: sum(t.amountCents) })
+    .select({ key: t.categoryId, value: foldedValueExpr.sum })
     .from(t)
     .where(
       and(
         eq(t.budgetId, ctx.budgetId),
-        eq(t.type, "expense"),
+        inArray(t.type, ["expense", "refund"]),
         gte(t.date, range.from),
         lte(t.date, range.to),
         ids?.length ? inArray(t.categoryId, ids) : undefined,

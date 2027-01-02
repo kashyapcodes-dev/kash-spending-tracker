@@ -13,6 +13,7 @@ import {
   queryBatchBody,
   uuidSchema,
   widgetSpecSchema,
+  transactionTypeSchema,
 } from "@kash/contract";
 import { ApiError, type ApiClient } from "@kash/api-client";
 
@@ -129,7 +130,7 @@ export function createKashMcpServer(opts: {
         "List transactions newest first (max 200 per call; use the cursor for more). Amounts are integer cents.",
       inputSchema: z.object({
         budgetId,
-        type: z.enum(["expense", "income", "transfer"]).optional(),
+        type: transactionTypeSchema.optional(),
         accountId: uuidSchema.optional(),
         from: dateStringSchema.optional(),
         to: dateStringSchema.optional(),

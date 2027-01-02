@@ -19,6 +19,7 @@ import {
 import { InvalidWidget, WidgetView, widgetRegistry } from "@kash/ui/widgets";
 import { ApiError } from "@kash/api-client";
 import { Button } from "@/components/ui/button";
+import { FundsPanel } from "@/components/funds-panel";
 import { ErrorText, Input, Select } from "@/components/ui";
 import { WidgetEditor } from "@/components/widget-editor";
 import { useBudget, useLoad } from "@/components/use-budget";
@@ -550,6 +551,8 @@ export function DashboardView({ budgetId }: { budgetId: string }) {
           {doc.widgets.map(render)}
         </Grid>
       )}
+
+      <FundsPanel budgetId={budgetId} currency={currency} />
 
       {editor ? (
         <WidgetEditor

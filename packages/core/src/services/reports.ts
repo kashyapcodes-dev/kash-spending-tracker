@@ -1,8 +1,9 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { schema, type Database } from "@kash/db";
 import {
   ledgerResult,
   type CompareResponse,
+  type FundsResponse,
   type LedgerResponse,
   type SummaryResponse,
 } from "@kash/contract";
@@ -16,6 +17,7 @@ import {
   summarizePeriod,
   type ReportRow,
 } from "../reports";
+import { fundFigures } from "../reports/funds";
 import {
   defaultAccountId,
   legTotals,
@@ -63,6 +65,68 @@ async function loadNames(ctx: BudgetContext): Promise<Map<string, string>> {
   return new Map(rows.map(r => [r.id, r.name]));
 }
 
+/** Every category-to-account link of the budget, by category name, with its monthly target. */
+async function loadFunds(ctx: BudgetContext) {
+  const F = schema.categoryFunds;
+  const C = schema.categories;
+  const A = schema.accounts;
+  const G = schema.categoryTargets;
+  return ctx.db
+    .select({
+      categoryId: F.categoryId,
+      categoryName: C.name,
+      startDate: F.startDate,
+      account: {
+        id: A.id,
+        openingBalanceCents: A.openingBalanceCents,
+        openingDate: A.openingDate,
+      },
+      monthlyTargetCents: G.amountCents,
+    })
+    .from(F)
+    .innerJoin(C, eq(C.id, F.categoryId))
+    .innerJoin(A, eq(A.id, F.accountId))
+    .leftJoin(
+      G,
+      and(
+        eq(G.budgetId, F.budgetId),
+        eq(G.categoryId, F.categoryId),
+        eq(G.period, "month"),
+      ),
+    )
+    .where(eq(F.budgetId, ctx.budgetId))
+    .orderBy(asc(sql`lower(${C.name})`), asc(C.id));
+}
+
+/** Every row that touches one of the accounts or carries one of the categories, of any date. */
+async function loadFundRows(
+  ctx: BudgetContext,
+  accountIds: string[],
+  categoryIds: string[],
+) {
+  const t = schema.transactions;
+  return ctx.db
+    .select({
+      type: t.type,
+      amountCents: t.amountCents,
+      date: t.date,
+      accountId: t.accountId,
+      toAccountId: t.toAccountId,
+      categoryId: t.categoryId,
+    })
+    .from(t)
+    .where(
+      and(
+        eq(t.budgetId, ctx.budgetId),
+        or(
+          inArray(t.accountId, accountIds),
+          inArray(t.toAccountId, accountIds),
+          inArray(t.categoryId, categoryIds),
+        ),
+      ),
+    );
+}
+
 export function reportService(db: Database) {
   return {
     async summary(
@@ -108,6 +172,35 @@ export function reportService(db: Database) {
         names,
       );
       return { periodA, periodB, comparison: compare(periodA, periodB) };
+    },
+
+    /** Savings funds (ADR-0019) for a calendar year, or all time without one. */
+    async funds(
+      actor: Actor,
+      budgetId: string,
+      q: { year?: number | undefined },
+    ): Promise<FundsResponse> {
+      const ctx = await requireBudgetRole(db, actor, budgetId, "viewer");
+      const year = q.year ?? null;
+      const funds = await loadFunds(ctx);
+      const rows =
+        funds.length === 0
+          ? []
+          : await loadFundRows(
+              ctx,
+              funds.map(f => f.account.id),
+              funds.map(f => f.categoryId),
+            );
+      return {
+        year,
+        funds: funds.map(f => ({
+          categoryId: f.categoryId,
+          categoryName: f.categoryName,
+          accountId: f.account.id,
+          startDate: f.startDate,
+          ...fundFigures(f, rows, year),
+        })),
+      };
     },
 
     /** M10: the ledger for a range. Sum of the accounts' `changeCents` plus `beforeOpeningCents` is the net. */

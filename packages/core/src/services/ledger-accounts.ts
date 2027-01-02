@@ -28,6 +28,7 @@ import {
 } from "../authz";
 import { conflict, notFound, validationFailed } from "../errors";
 import { sourceLegDelta } from "../reports/ledger-sql";
+import { assertNotFundAccount } from "./funds";
 import { duplicate, iso, isUniqueViolation } from "./util";
 
 const A = schema.accounts;
@@ -360,6 +361,11 @@ export function ledgerAccountService(db: Database) {
         );
       try {
         await db.transaction(async tx => {
+          if (body.kind === "credit")
+            await assertNotFundAccount(
+              await requireBudgetRole(tx, actor, budgetId, "editor"),
+              accountId,
+            );
           if (body.isDefault && !row.isDefault) {
             if (!row.isActive && body.isActive !== true)
               throw conflict("An inactive account cannot be the default");

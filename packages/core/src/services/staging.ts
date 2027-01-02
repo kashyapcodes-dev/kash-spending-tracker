@@ -19,6 +19,8 @@ import {
   type CsvMapping,
   type ImportPreset,
   type Staged,
+  categoryKindOf,
+  type AccountKind,
 } from "@kash/contract";
 import {
   requireBudgetRole,
@@ -51,6 +53,7 @@ import {
   assertAccountsInBudget,
   defaultAccountId,
   extendOpeningDates,
+  loadAccountRows,
 } from "./ledger-accounts";
 import { assertCategoriesInBudget } from "./transactions";
 
@@ -135,6 +138,13 @@ interface TransferCandidate {
   date: string;
   accountId: string;
 }
+
+/**
+ * A fund's money returns to checking, and checking pays the card (ADR-0019). Both moves can carry
+ * the same amount within days, so pairing savings with the card would swallow both.
+ */
+const isSavingsToCard = (a?: AccountKind, b?: AccountKind) =>
+  (a === "savings" && b === "credit") || (a === "credit" && b === "savings");
 
 /**
  * M10: a likely other side of a transfer: the opposite direction, the same amount, a date within
@@ -236,7 +246,7 @@ export async function stageRows(
   const defaultId = await defaultAccountId(ctx);
   const accountId = input.accountId ?? defaultId;
   const T = schema.transactions;
-  const [existing, pendingStaged, sug, pendingOther, transfers] =
+  const [existing, pendingStaged, sug, pendingOther, transfers, accounts] =
     await Promise.all([
       ctx.db
         .select({
@@ -312,10 +322,17 @@ export async function stageRows(
             lte(T.date, to),
           ),
         ),
+      loadAccountRows(ctx),
     ]);
+  const kinds = new Map(accounts.map(a => [a.id, a.kind]));
   const otherSides = pendingOther
     .map(r => ({ ...r, accountId: r.accountId ?? defaultId }))
-    .filter(r => r.accountId !== accountId && r.transferPairId === null);
+    .filter(
+      r =>
+        r.accountId !== accountId &&
+        r.transferPairId === null &&
+        !isSavingsToCard(kinds.get(r.accountId), kinds.get(accountId)),
+    );
   const claimed = new Set<string>();
 
   const [batch] = await ctx.db
@@ -805,7 +822,8 @@ export function stagingService(db: Database) {
     /**
      * All-or-nothing: every row must be this budget's, pending and posted, or nothing is created.
      * M10: rows land in their account (the default when none). With `transferAccountId` a row
-     * becomes one transfer, and the pending row on the other side of it is dismissed.
+     * becomes one transfer, and the pending row on the other side of it is dismissed. With
+     * `asRefund` a money-in row becomes a refund of the expense category named with it.
      */
     async accept(
       actor: Actor,
@@ -814,6 +832,7 @@ export function stagingService(db: Database) {
         id: string;
         categoryId?: string | null | undefined;
         transferAccountId?: string | undefined;
+        asRefund?: boolean | undefined;
       }[],
     ) {
       return db.transaction(async tx => {
@@ -839,6 +858,19 @@ export function stagingService(db: Database) {
         const planned = items.map((it, index) => {
           const r = byId.get(it.id) as StagedRow;
           const own = r.accountId ?? defaultId;
+          if (it.asRefund) {
+            const refuse = (field: string, message: string) =>
+              validationFailed(message, [
+                { path: ["items", index, field], message },
+              ]);
+            if (r.type !== "income")
+              throw refuse("asRefund", "Only money in can be a refund");
+            if (it.transferAccountId)
+              throw refuse("transferAccountId", "A refund is not a transfer");
+            // A suggestion is for income, so the expense category has to be chosen.
+            if (!it.categoryId)
+              throw refuse("categoryId", "A refund needs an expense category");
+          }
           if (it.transferAccountId) {
             if (it.categoryId)
               throw validationFailed("A transfer has no category", [
@@ -885,7 +917,7 @@ export function stagingService(db: Database) {
           return {
             index,
             r,
-            type: r.type,
+            type: it.asRefund ? ("refund" as const) : r.type,
             accountId: own,
             toAccountId: null,
             categoryId:
@@ -943,7 +975,7 @@ export function stagingService(db: Database) {
             ).map(c => [c.id, c.kind]),
           );
           for (const p of suggested)
-            if (kinds.get(p.categoryId as string) !== p.type)
+            if (kinds.get(p.categoryId as string) !== categoryKindOf(p.type))
               p.categoryId = null;
         }
         const transactionIds: string[] = [];

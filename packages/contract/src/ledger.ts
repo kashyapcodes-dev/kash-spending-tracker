@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
   budgetIdParams,
   dateStringSchema,
+  type CategoryKind,
   MAX_AMOUNT_CENTS,
   uuidSchema,
 } from "./common";
@@ -15,9 +16,14 @@ import {
 
 /**
  * How each transaction type moves the budget's net. A transfer moves money between two of the
- * budget's own accounts, so it is neither income nor expense.
+ * budget's own accounts, so it is neither income nor expense. A refund is money back (ADR-0019).
  */
-export const FLOW_SIGN = { income: 1, expense: -1, transfer: 0 } as const;
+export const FLOW_SIGN = {
+  income: 1,
+  expense: -1,
+  transfer: 0,
+  refund: 1,
+} as const;
 export type LedgerType = keyof typeof FLOW_SIGN;
 
 /**
@@ -28,7 +34,22 @@ export const SOURCE_LEG_SIGN = {
   income: 1,
   expense: -1,
   transfer: -1,
+  refund: 1,
 } as const;
+
+/** How each type changes spending: a refund takes back what an expense spent. */
+export const SPEND_SIGN = {
+  income: 0,
+  expense: 1,
+  transfer: 0,
+  refund: -1,
+} as const;
+
+/** The kind of category a row of this type takes; `null` when it takes none (a transfer). */
+export function categoryKindOf(type: LedgerType): CategoryKind | null {
+  if (type === "transfer") return null;
+  return type === "income" ? "income" : "expense";
+}
 
 export const LEDGER_RESULTS = ["surplus", "deficit", "even"] as const;
 export const ledgerResultSchema = z.enum(LEDGER_RESULTS);
@@ -62,7 +83,7 @@ export function flowTotals(
   let expenseCents = 0;
   for (const r of rows) {
     if (r.type === "income") incomeCents += r.amountCents;
-    else if (r.type === "expense") expenseCents += r.amountCents;
+    expenseCents += SPEND_SIGN[r.type] * r.amountCents;
   }
   const netCents = incomeCents - expenseCents;
   return {
@@ -137,7 +158,7 @@ export interface ShapeInput {
 
 /**
  * Structural rules for a transaction (M10-U-5): a transfer needs a destination that differs from
- * the source and has no category; income and expense have no destination.
+ * the source and has no category; other types have no destination.
  */
 export function transactionShapeIssues(
   t: ShapeInput,

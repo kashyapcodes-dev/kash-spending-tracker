@@ -19,7 +19,7 @@ export const transactionSchema = z.object({
   categoryId: uuidSchema.nullable(),
   /** The account the money is in (the source of a transfer). */
   accountId: uuidSchema,
-  /** A transfer's destination; null for income and expense. */
+  /** A transfer's destination; null for every other type. */
   toAccountId: uuidSchema.nullable(),
   notes: z.string().nullable(),
   /** Where it came from: typed in, a CSV import, or a bank sync. */

@@ -9,6 +9,9 @@ import { formatMoney } from "@/lib/format";
 import { STAGED_CHANGED } from "@/lib/pwa";
 import { useBudget, useLoad } from "@/components/use-budget";
 
+/** Marks a category picker value as "a refund of this category". */
+const REFUND = "refund:";
+
 const msg = (e: unknown) =>
   e instanceof Error ? e.message : "Something went wrong";
 
@@ -40,8 +43,8 @@ export function ReviewView({ budgetId }: { budgetId: string }) {
   const accountName = (id: string | null) =>
     (id ? accountList.find(a => a.id === id) : defaultAccount)?.name ?? "";
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  /** Category choices the user changed; absent means "use the suggestion". */
-  const [choice, setChoice] = useState<Record<string, string | null>>({});
+  /** Picker values the user changed; absent means "use the suggestion". */
+  const [choice, setChoice] = useState<Record<string, string>>({});
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
 
@@ -53,8 +56,13 @@ export function ReviewView({ budgetId }: { budgetId: string }) {
   }, [items]);
   const label = (id: string) =>
     batches.data?.items.find(b => b.id === id)?.label ?? "Import";
-  const catOf = (s: Staged) =>
-    s.id in choice ? choice[s.id]! : s.suggestedCategoryId;
+  const pickOf = (s: Staged) => choice[s.id] ?? s.suggestedCategoryId ?? "";
+  const itemOf = (s: Staged) => {
+    const pick = pickOf(s);
+    return pick.startsWith(REFUND)
+      ? { id: s.id, categoryId: pick.slice(REFUND.length), asRefund: true }
+      : { id: s.id, categoryId: pick || null };
+  };
   const acceptable = (s: Staged) => !s.pendingAtBank;
 
   const toggle = (id: string) =>
@@ -94,9 +102,7 @@ export function ReviewView({ budgetId }: { budgetId: string }) {
     run(async () => {
       const r = await api.acceptStaged({
         params: { budgetId },
-        body: {
-          items: rows.map(s => ({ id: s.id, categoryId: catOf(s) })),
-        },
+        body: { items: rows.map(itemOf) },
       });
       return `Accepted ${r.accepted} transaction(s).`;
     });
@@ -193,9 +199,9 @@ export function ReviewView({ budgetId }: { budgetId: string }) {
                   <Select
                     aria-label={`Category for ${s.name}`}
                     className="w-40"
-                    value={catOf(s) ?? ""}
+                    value={pickOf(s)}
                     onChange={e =>
-                      setChoice(c => ({ ...c, [s.id]: e.target.value || null }))
+                      setChoice(c => ({ ...c, [s.id]: e.target.value }))
                     }
                   >
                     <option value="">Uncategorised</option>
@@ -206,6 +212,17 @@ export function ReviewView({ budgetId }: { budgetId: string }) {
                           {c.name}
                         </option>
                       ))}
+                    {s.type === "income" ? (
+                      <optgroup label="Refund of">
+                        {cats.data?.items
+                          .filter(c => c.kind === "expense" && c.isActive)
+                          .map(c => (
+                            <option key={c.id} value={REFUND + c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                      </optgroup>
+                    ) : null}
                   </Select>
                 ) : null}
                 {s.suggestedTransferAccountId ? (

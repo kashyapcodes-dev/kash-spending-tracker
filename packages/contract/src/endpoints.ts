@@ -34,6 +34,8 @@ import {
   compareResponse,
   summaryQuery,
   summaryResponse,
+  fundsQuery,
+  fundsResponse,
 } from "./reports";
 import {
   bankConnectionListSchema,
@@ -526,9 +528,11 @@ export const endpoints = [
     id: "updateCategory",
     method: "patch",
     path: "/api/v1/budgets/{budgetId}/categories/{categoryId}",
-    summary: "Update name or active flag",
+    summary:
+      "Update name, active flag or fund account (422 account or category not allowed, 409 account already funds another category)",
     access: "editor",
-    authzNote: "Editor; category must belong to the budget.",
+    authzNote:
+      "Editor; category must belong to the budget; foreign fund account is 422.",
     params: categoryParams,
     body: updateCategoryBody,
     childParam: "categoryId",
@@ -603,6 +607,18 @@ export const endpoints = [
     params: budgetIdParams,
     query: ledgerQuery,
     success: { status: 200, schema: ledgerResponse },
+  },
+  {
+    id: "reportFunds",
+    method: "get",
+    path: "/api/v1/budgets/{budgetId}/reports/funds",
+    summary:
+      "Balance, set aside, spent, owed back and available per savings fund, for a year or all time",
+    access: "viewer",
+    authzNote: "Member.",
+    params: budgetIdParams,
+    query: fundsQuery,
+    success: { status: 200, schema: fundsResponse },
   },
   {
     id: "listTransactions",

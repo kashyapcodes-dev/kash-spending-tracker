@@ -12,6 +12,7 @@ import {
   createUser,
   db,
   inviteAndAccept,
+  PRESET_MAPPING,
   seedAccount,
   seedCategory,
   seedTransaction,
@@ -1199,5 +1200,326 @@ describe("agent tools and proposals (M10 scope 9)", () => {
       });
       expect(r.status).toBe(422);
     }
+  });
+});
+
+describe("AC-11 refunds lower category spending (issue 21, ADR-0019)", () => {
+  /** June: a 1,200 trip (800 hotel, 400 flight), 400 of the flight refunded, and 5,000 of pay. */
+  async function trip(label: string) {
+    const u = await createUser(label);
+    const travel = await seedCategory(u, u.budgetId, "Travel");
+    const add = (over: object) =>
+      createTx(u, [tx({ date: "2026-06-10", categoryId: travel.id, ...over })]);
+    await add({ name: "Hotel", amountCents: 80_000 });
+    await add({ name: "Flight", amountCents: 40_000 });
+    const pay = await createTx(u, [
+      tx({ type: "income", amountCents: 500_000, date: "2026-06-01" }),
+    ]);
+    expect(pay.status).toBe(201);
+    const refund = await add({
+      type: "refund",
+      name: "Flight refund",
+      amountCents: 40_000,
+      date: "2026-06-12",
+    });
+    expect(refund.status, JSON.stringify(refund.body)).toBe(201);
+    return { u, travel, refund: refund.body.items[0] };
+  }
+
+  const june = { from: "2026-06-01", to: "2026-06-30" };
+
+  const widget = async (u: TestUser, q: object) => {
+    const r = await call<any>("queryWidgets", {
+      user: u,
+      params: { budgetId: u.budgetId },
+      body: {
+        queries: [{ source: "transactions", ...q }],
+        today: TODAY,
+        dateRange: june,
+      },
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    return r.body.results[0];
+  };
+
+  const summaryOf = async (u: TestUser, extra: object = {}) =>
+    (
+      await call<any>("reportSummary", {
+        user: u,
+        params: { budgetId: u.budgetId },
+        query: { ...june, ...extra },
+      })
+    ).body;
+
+  it("summary, compare, ledger and widgets report the same spending", async () => {
+    const { u, travel } = await trip("refund-reports");
+    const summary = await summaryOf(u);
+    expect(summary.totals).toMatchObject({
+      incomeCents: 500_000,
+      expenseCents: 80_000,
+      netCents: 420_000,
+      expenseCount: 2,
+      excludedExpenseCount: 0,
+    });
+    expect(summary.categories).toMatchObject([
+      { categoryId: travel.id, totalCents: 80_000, expenseCount: 2 },
+    ]);
+    const compare = (
+      await call<any>("reportCompare", {
+        user: u,
+        params: { budgetId: u.budgetId },
+        query: {
+          aFrom: "2026-05-01",
+          aTo: "2026-05-31",
+          bFrom: june.from,
+          bTo: june.to,
+        },
+      })
+    ).body;
+    expect(compare.periodB.totals).toMatchObject({
+      incomeCents: 500_000,
+      incomeCount: 1,
+      expenseCents: 80_000,
+      expenseCount: 2,
+      avgExpenseCents: 40_000,
+    });
+    expect(compare.periodB.categorySummary).toMatchObject([
+      { totalCents: 80_000, count: 2, averageCents: 40_000 },
+    ]);
+    expect(compare.periodB.topExpenses.map((t: any) => t.name)).toEqual([
+      "Hotel",
+      "Flight",
+    ]);
+    const report = (await ledger(u, june.from, june.to)).body;
+    expect(report.income).toMatchObject({ totalCents: 500_000, count: 1 });
+    expect(report.expense).toMatchObject({
+      totalCents: 80_000,
+      count: 2,
+      categories: [{ categoryId: travel.id, totalCents: 80_000, count: 2 }],
+    });
+    expect(report.netCents).toBe(420_000);
+    const changes = report.accounts.reduce(
+      (s: number, a: any) => s + a.changeCents,
+      0,
+    );
+    expect(changes + report.beforeOpeningCents).toBe(report.netCents);
+
+    const expense = { filters: { type: "expense" } };
+    const value = async (q: object) => (await widget(u, q)).series[0].value;
+    expect(await value({ ...expense, groupBy: "none", measure: "sum" })).toBe(
+      80_000,
+    );
+    expect(await value({ ...expense, groupBy: "none", measure: "count" })).toBe(
+      2,
+    );
+    expect(await value({ ...expense, groupBy: "none", measure: "avg" })).toBe(
+      40_000,
+    );
+    expect(
+      await value({ ...expense, groupBy: "category", measure: "sum" }),
+    ).toBe(80_000);
+    expect(await value({ filters: {}, groupBy: "none", measure: "net" })).toBe(
+      420_000,
+    );
+    const byType = await widget(u, {
+      filters: {},
+      groupBy: "type",
+      measure: "sum",
+    });
+    expect(byType.series.map((p: any) => [p.key, p.value])).toEqual([
+      ["expense", 80_000],
+      ["income", 500_000],
+    ]);
+    const refunds = { filters: { type: "refund" }, groupBy: "none" };
+    expect(await value({ ...refunds, measure: "sum" })).toBe(40_000);
+    expect(await value({ ...refunds, measure: "count" })).toBe(1);
+
+    await call("setCategoryTarget", {
+      user: u,
+      params: { budgetId: u.budgetId, categoryId: travel.id },
+      body: { amountCents: 75_000 },
+    });
+    const targets = await call<any>("queryWidgets", {
+      user: u,
+      params: { budgetId: u.budgetId },
+      body: {
+        queries: [{ source: "category_targets", filters: { dateRange: june } }],
+        today: TODAY,
+      },
+    });
+    expect(targets.body.results[0].series).toMatchObject([
+      { key: travel.id, value: 80_000, target: 75_000, remaining: -5_000 },
+    ]);
+  });
+
+  it("an excluded category excludes its refunds and counts only expenses", async () => {
+    const { u, travel } = await trip("refund-excluded");
+    const summary = await summaryOf(u, { excludeCategoryIds: travel.id });
+    expect(summary.totals).toMatchObject({
+      expenseCents: 0,
+      expenseCount: 0,
+      excludedExpenseCount: 2,
+      incomeCents: 500_000,
+    });
+  });
+
+  it("a month holding only a refund has negative spending", async () => {
+    const u = await createUser("refund-only");
+    const travel = await seedCategory(u, u.budgetId, "Travel");
+    await seedTransaction(u, u.budgetId, {
+      type: "refund",
+      amountCents: 2_500,
+      date: "2026-06-03",
+      categoryId: travel.id,
+    });
+    expect((await summaryOf(u)).totals).toMatchObject({
+      incomeCents: 0,
+      expenseCents: -2_500,
+      netCents: 2_500,
+      expenseCount: 0,
+    });
+    const report = (await ledger(u, june.from, june.to)).body;
+    expect(report.expense).toMatchObject({ totalCents: -2_500, count: 0 });
+    const avg = await widget(u, {
+      filters: { type: "expense" },
+      groupBy: "none",
+      measure: "avg",
+    });
+    expect(avg.series[0].value).toBe(0);
+  });
+
+  it("type=expense lists expenses and refunds", async () => {
+    const { u } = await trip("refund-list");
+    const list = async (type: string) =>
+      (
+        await call<any>("listTransactions", {
+          user: u,
+          params: { budgetId: u.budgetId },
+          query: { type },
+        })
+      ).body.items.map((i: any) => i.name);
+    expect((await list("expense")).sort()).toEqual([
+      "Flight",
+      "Flight refund",
+      "Hotel",
+    ]);
+    expect(await list("refund")).toEqual(["Flight refund"]);
+  });
+
+  it("requires an expense category on create, on becoming a refund and on clearing it", async () => {
+    const { u, travel, refund } = await trip("refund-category");
+    const pay = await seedCategory(u, u.budgetId, "Pay", "income");
+    for (const categoryId of [null, pay.id])
+      expect(
+        (await createTx(u, [tx({ type: "refund", categoryId })])).status,
+      ).toBe(422);
+    const update = (id: string, body: object) =>
+      call<any>("updateTransaction", {
+        user: u,
+        params: { budgetId: u.budgetId, transactionId: id },
+        body,
+      });
+    const bare = (await createTx(u, [tx()])).body.items[0];
+    expect((await update(bare.id, { type: "refund" })).status).toBe(422);
+    expect((await update(refund.id, { categoryId: null })).status).toBe(422);
+    const asExpense = await update(refund.id, { type: "expense" });
+    expect(asExpense.body).toMatchObject({
+      type: "expense",
+      categoryId: travel.id,
+    });
+    const back = await update(refund.id, { type: "refund" });
+    expect(back.body).toMatchObject({ type: "refund", categoryId: travel.id });
+    // Deleting the category leaves an uncategorised refund that can still be edited.
+    await call("deleteCategory", {
+      user: u,
+      params: { budgetId: u.budgetId, categoryId: travel.id },
+    });
+    const renamed = await update(refund.id, { name: "Old refund" });
+    expect(renamed.status, JSON.stringify(renamed.body)).toBe(200);
+    expect(renamed.body).toMatchObject({ type: "refund", categoryId: null });
+    // Saving the form of an uncategorised refund sends its empty category back unchanged.
+    expect((await update(refund.id, { categoryId: null })).status).toBe(200);
+    expect((await summaryOf(u)).totals.expenseCents).toBe(80_000);
+  });
+
+  it("AC-19 a non-member gets 404 and a viewer 403 creating and editing a refund", async () => {
+    const { u, travel, refund } = await trip("refund-authz");
+    const [viewer, stranger] = await Promise.all([
+      createUser("refund-viewer"),
+      createUser("refund-stranger"),
+    ]);
+    await inviteAndAccept(u, u.budgetId, viewer, "viewer");
+    const before = await snapshot(u.budgetId);
+    for (const [user, status] of [
+      [viewer, 403],
+      [stranger, 404],
+    ] as const) {
+      const made = await call("createTransactions", {
+        user,
+        params: { budgetId: u.budgetId },
+        body: { items: [tx({ type: "refund", categoryId: travel.id })] },
+      });
+      expect(made.status).toBe(status);
+      const edited = await call("updateTransaction", {
+        user,
+        params: { budgetId: u.budgetId, transactionId: refund.id },
+        body: { amountCents: 1 },
+      });
+      expect(edited.status).toBe(status);
+    }
+    expect(await snapshot(u.budgetId)).toEqual(before);
+  });
+
+  it("an imported money-in bank row matches an existing refund as a likely duplicate", async () => {
+    const { u } = await trip("refund-dupe");
+    const fd = new FormData();
+    fd.set(
+      "file",
+      new File(
+        ["Date,Name,Amt\n2026-06-13,Flight refund,-400.00\n"],
+        "bank.csv",
+        { type: "text/csv" },
+      ),
+    );
+    fd.set(
+      "mapping",
+      JSON.stringify({ ...PRESET_MAPPING, importIncome: true }),
+    );
+    const r = await call<any>("stageCsv", {
+      user: u,
+      params: { budgetId: u.budgetId },
+      formData: fd,
+    });
+    expect(r.body, JSON.stringify(r.body)).toMatchObject({
+      staged: 1,
+      duplicates: 1,
+    });
+  });
+
+  it("proposals carry refunds: kind checked, spending delta negative, search tool accepts the type", async () => {
+    const { u, travel } = await trip("refund-proposal");
+    const pay = await seedCategory(u, u.budgetId, "Pay", "income");
+    const propose = (data: object) =>
+      call<any>("createProposal", {
+        user: u,
+        params: { budgetId: u.budgetId },
+        body: {
+          summary: "Refund",
+          operations: [{ op: "transaction.create", data: tx(data) }],
+        },
+      });
+    for (const categoryId of [pay.id, null])
+      expect((await propose({ type: "refund", categoryId })).status).toBe(422);
+    const ok = await propose({
+      type: "refund",
+      categoryId: travel.id,
+      amountCents: 700,
+    });
+    expect(ok.body.preview.totals).toMatchObject({
+      expenseDeltaCents: -700,
+      incomeDeltaCents: 0,
+    });
+    const tool = AGENT_TOOLS.find(t => t.name === "query_transactions")!;
+    expect(() => tool.input.parse({ type: "refund" })).not.toThrow();
   });
 });

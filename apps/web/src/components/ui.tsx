@@ -84,3 +84,12 @@ export function Stat({
     </Card>
   );
 }
+
+/** Marks a row as money coming back, so it cannot be mistaken for a purchase. */
+export function RefundBadge() {
+  return (
+    <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+      Refund
+    </span>
+  );
+}

@@ -107,6 +107,10 @@ const SAMPLES: Record<string, (side: Side, child: Side) => Req> = {
   deleteAccount: (s, c) => ({
     params: { budgetId: s.budgetId, accountId: c.accountId },
   }),
+  reportFunds: s => ({
+    params: { budgetId: s.budgetId },
+    query: { year: "2026" },
+  }),
   reportLedger: s => ({
     params: { budgetId: s.budgetId },
     query: { from: "2026-11-01", to: "2026-11-30" },

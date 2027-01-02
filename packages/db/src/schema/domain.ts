@@ -25,6 +25,8 @@ export const transactionType = pgEnum("transaction_type", [
   "income",
   // M10 (ADR-0015): money moved between two accounts of the budget.
   "transfer",
+  // M10 (ADR-0019): money back for a purchase.
+  "refund",
 ]);
 /** Direction of a staged row: a bank feed only knows money in or out. */
 export const flowType = pgEnum("flow_type", ["expense", "income"]);
@@ -143,6 +145,32 @@ export const accounts = pgTable(
       "accounts_name_length",
       sql`char_length(${t.name}) between 1 and 100`,
     ),
+  ],
+);
+
+// ADR-0019: which account pays for an expense category. Fund figures are computed on read, so only
+// the link is stored. One account per category (primary key) and one category per account.
+export const categoryFunds = pgTable(
+  "category_funds",
+  {
+    categoryId: uuid("category_id").primaryKey(),
+    budgetId: uuid("budget_id").notNull(),
+    accountId: uuid("account_id").notNull(),
+    /** Rows dated before this do not count toward the fund. */
+    startDate: date("start_date", { mode: "string" }).notNull(),
+  },
+  t => [
+    unique("category_funds_budget_account_uq").on(t.budgetId, t.accountId),
+    foreignKey({
+      name: "category_funds_category_budget_fk",
+      columns: [t.budgetId, t.categoryId],
+      foreignColumns: [categories.budgetId, categories.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "category_funds_account_budget_fk",
+      columns: [t.budgetId, t.accountId],
+      foreignColumns: [accounts.budgetId, accounts.id],
+    }).onDelete("cascade"),
   ],
 );
 

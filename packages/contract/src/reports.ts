@@ -112,3 +112,40 @@ export const compareResponse = z.object({
   }),
 });
 export type CompareResponse = z.infer<typeof compareResponse>;
+
+// ---------- savings funds (ADR-0019) ----------
+
+export const fundsQuery = z.object({
+  /** A calendar year. Omit for all time. */
+  year: z.coerce.number().int().min(1000).max(9999).optional(),
+});
+
+const cents = z.number().int();
+
+export const fundSchema = z.object({
+  categoryId: uuidSchema,
+  categoryName: z.string(),
+  /** The account that pays for the category. */
+  accountId: uuidSchema,
+  startDate: dateStringSchema,
+  /** Twelve times the monthly target; null without a target or for all time. */
+  plannedCents: cents.nullable(),
+  /** In the fund at its start date plus money that came in, for the period; refunds excluded. */
+  setAsideCents: cents,
+  /** The category's expenses less its refunds, for the period. */
+  spentCents: cents,
+  /** Account balance at the end of the period. */
+  balanceCents: cents,
+  /** Still owed to the accounts that paid, at the end of the period. */
+  owedBackCents: cents,
+  /** Balance less owed back; negative when overspent. */
+  availableCents: cents,
+});
+export type Fund = z.infer<typeof fundSchema>;
+
+export const fundsResponse = z.object({
+  year: z.number().int().nullable(),
+  /** Sorted by category name. */
+  funds: z.array(fundSchema),
+});
+export type FundsResponse = z.infer<typeof fundsResponse>;

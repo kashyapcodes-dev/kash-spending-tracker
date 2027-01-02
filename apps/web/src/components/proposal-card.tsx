@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Proposal } from "@kash/contract";
 import { Button } from "@/components/ui/button";
-import { Card, ErrorText } from "@/components/ui";
+import { Card, ErrorText, RefundBadge } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { STAGED_CHANGED } from "@/lib/pwa";
@@ -142,6 +142,9 @@ export function ProposalCard({
                           : "~ "}
                       {it.label}
                     </span>
+                    {before.type === "refund" || after.type === "refund" ? (
+                      <RefundBadge />
+                    ) : null}
                     {it.kind === "update" ? (
                       <span className="text-muted-foreground">
                         {changed.map(k => (

@@ -50,6 +50,20 @@
       "when": 1794893863920,
       "tag": "0006_ledger_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798881074695,
+      "tag": "0007_rare_morbius",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798881369816,
+      "tag": "0008_bizarre_lila_cheney",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 # M10: Ledger
 
-- **Status:** Implemented 2026-11-17 (devlog 0008). Derived from the plan approved 2026-11-16; the spec was corrected where implementation showed it incomplete (see Implementation notes).
+- **Status:** Implemented 2026-11-17 (devlog 0008). Derived from the plan approved 2026-11-16; the spec was corrected where implementation showed it incomplete (see Implementation notes). Extended 2027-01-02 with savings funds and refunds (issue 21), done (devlog 0014).
 - **Depends on:** M1, M5, M6, M7
 - **ADRs:** [0001](../../adr/0001-foundational-decisions.md), [0002](../../adr/0002-transactions-table.md), [0003](../../adr/0003-widget-query-dsl.md), [0014](../../adr/0014-database-roles-and-composite-keys.md). New ADR: [0015](../../adr/0015-ledger-accounts-and-transfers.md).
 
@@ -48,6 +48,7 @@ A budget behaves as a ledger. Money in and out is accounted for across accounts 
 | PATCH  | `/api/v1/budgets/{budgetId}/accounts/{id}`               | Rename, deactivate, set opening balance, set default                                                | Editor or above; foreign ID `404`               |
 | DELETE | `/api/v1/budgets/{budgetId}/accounts/{id}`               | Delete an account with no transactions and not the default                                          | Owner; lower role `403`; non-member `404`       |
 | GET    | `/api/v1/budgets/{budgetId}/reports/ledger`              | Income and expense by category, net, result, balances for a range                                   | Viewer or above; non-member `404`               |
+| GET    | `/api/v1/budgets/{budgetId}/reports/funds?year=`         | Figures per savings fund, for a year or all time (issue 21)                                         | Viewer or above; non-member `404`               |
 | POST   | `/api/v1/budgets/{budgetId}/transactions`                | Changed: accepts `accountId`, type `transfer` with `toAccountId`                                    | Editor or above; foreign account in body `422`  |
 | GET    | `/api/v1/budgets/{budgetId}/transactions`                | Changed: `accountId` filter                                                                         | Viewer or above; non-member `404`               |
 | POST   | `/api/v1/budgets/{budgetId}/categories`                  | Changed: requires `kind`                                                                            | Editor or above                                 |
@@ -56,13 +57,34 @@ A budget behaves as a ledger. Money in and out is accounted for across accounts 
 | POST   | `/api/v1/budgets/{budgetId}/imports/csv/stage`           | Changed: optional multipart field `accountId`                                                       | Editor or above; foreign account `422`          |
 | GET    | `/api/v1/budgets/{budgetId}/staged-transactions`         | Changed: `accountId` filter; rows carry `accountId`, `suggestedTransferAccountId`, `transferPairId` | Viewer or above                                 |
 | PATCH  | `/api/v1/budgets/{budgetId}/staged-transactions/{id}`    | Changed: `accountId`                                                                                | Editor or above; foreign account `422`          |
-| POST   | `/api/v1/budgets/{budgetId}/staged-transactions/accept`  | Changed: per item `transferAccountId`                                                               | Editor or above; foreign account `422`          |
+| POST   | `/api/v1/budgets/{budgetId}/staged-transactions/accept`  | Changed: per item `transferAccountId`, `asRefund` (issue 21)                                        | Editor or above; foreign account `422`          |
 | PATCH  | `/api/v1/budgets/{budgetId}/bank-connections/{id}`       | Changed: `accounts[].accountId` relinks a bank account                                              | Owner; foreign account `422`                    |
+| PATCH  | `/api/v1/budgets/{budgetId}/categories/{id}`             | Changed (issue 21): `fund` links or unlinks the account that pays for the category                  | Editor or above; foreign account in body `422`  |
 | GET    | `/api/v1/budgets/{budgetId}/reports/summary`, `/compare` | Changed: totals carry `result`; transfers excluded                                                  | Viewer or above                                 |
 
 Refusals: deleting the default account or one with transactions is `409`; deactivating the default is `409`; an inactive account takes no new rows (`422`). `isDefault` on PATCH accepts only `true` (move the default by choosing another account).
 
 All schemas start in `packages/contract`; every endpoint joins the generated authz table.
+
+### Fund link (issue 21, [ADR-0019](../../adr/0019-savings-funds-and-refunds.md))
+
+An expense category can be linked to the savings, checking or cash account that pays for it: `fund: { accountId, startDate? }` on the category `PATCH`, `fund: null` to unlink. Category responses carry `fund: { accountId, startDate } | null`. An omitted `startDate` is the account's opening date, stored. The link is a row in `category_funds` (migration `0007`), removed with its category or account and kept when the account is deactivated.
+
+Refused with nothing changed: `422` for a credit account, an account of another budget, an inactive account (unless it is already the category's fund) or an income category; `409` for an account that already funds another category. A linked account cannot be changed to kind `credit` (`409`). The agent's proposals cannot set a fund.
+
+### Funds report (issue 21, [ADR-0019](../../adr/0019-savings-funds-and-refunds.md))
+
+Returns `{ year, funds: [{ categoryId, categoryName, accountId, startDate, plannedCents, setAsideCents, spentCents, balanceCents, owedBackCents, availableCents }] }`, by category name; `year` is `null` for all time. Set aside and spent are the period's; balance, owed back and available are as at its end. `plannedCents` is 12 times the monthly target, `null` without one or for all time. Figures are computed on read from the rows, whatever a report exclusion says.
+
+### Refunds (issue 21, [ADR-0019](../../adr/0019-savings-funds-and-refunds.md))
+
+`refund` is a fourth transaction type (migration `0008`): money into an account, carrying an expense category. It lowers spending in the month it is dated and is never income.
+
+- `POST` and `PATCH` on transactions, and the agent's proposals, refuse (`422`) a refund that is created, becomes one or has its category cleared without an expense category. Switching between expense and refund keeps the category. Deleting the category leaves an uncategorised refund.
+- Summary, compare, ledger, widget `sum`, `avg` and `net`, budget-vs-actual and proposal previews subtract refunds from spending, so a period can be negative. Counts and largest expenses are purchases only; `avg` is net spending per purchase. A category excluded from reports excludes its refunds, and `excludedExpenseCount` counts expenses only. Compare reports no percentage change against a base of zero or less.
+- `type=expense` (transaction list and widget filter) means expenses and refunds; widget `groupBy: "type"` shows them as one expense group. `type=refund` describes the refunds themselves, with positive sums.
+- A bank or CSV money-in row that matches a recorded refund is flagged as a likely duplicate.
+- Accepting a staged row with `asRefund: true` records a refund instead of income. It needs a money-in row, an explicit expense `categoryId` and no `transferAccountId`; otherwise `422` and nothing in the request is accepted. The staged row keeps the bank's direction, and a suggested transfer's other side stays pending.
 
 ## UI
 
@@ -71,6 +93,9 @@ All schemas start in `packages/contract`; every endpoint joins the generated aut
 - Ledger page: two category tables (money in, money out), a result line labelled Surplus, Deficit or Break-even, and account balances.
 - Dashboard `classic` template: Net tile reads Surplus or Deficit with colour.
 - Category manager: kind column; income categories selectable on income rows.
+- Fund accounts (issue 21), below the category table: each expense category chooses the savings, checking or cash account that pays for it, with a start date prefilled from the account's opening date, or unlinks it. Refusals show beside the category. Viewers see the links read-only.
+- Refunds (issue 21): an expense row on the add form can be marked "This is a refund", which requires a category. Expenses lists a refund with a `+` amount and a "Refund" label, and editing keeps it a refund. On the review page a money-in row's category picker has a "Refund of" group of expense categories; choosing one accepts the row as a refund. Widget table rows show a refund as negative, and pie and bar widgets take zero or negative category totals.
+- Savings funds panel (issue 21), on the Categories page and the dashboard: per fund, planned (when there is a target, for a year), set aside, spent, left and owed to checking; a negative left is marked overspent. It shows the current year, any year back to the earliest start date, or all time, and is absent without a fund.
 
 ## Implementation notes
 
@@ -81,9 +106,10 @@ Decisions made while building, recorded here so the spec stays true (ADR-0015 ha
 - **Widgets.** Every transactions query leaves transfers out unless `filters.type` is `"transfer"`, so sum, count, avg, rows and net agree with the reports. `groupBy: "account"` groups by a row's own account (a transfer's source). `filters.accountId` matches either side of a transfer.
 - **Net stat.** Any stat with measure `net` (the `classic` template's Net tile, and copies of it already saved in dashboards) reads Surplus, Deficit or Break-even with colour; no DSL field was added.
 - **Bank links.** Completing a bank link creates one ledger account per bank account (named after it, made unique). An unlinked bank account's rows go to the default account.
-- **Transfer suggestions.** When a row is staged, a pending row in another account with the opposite direction, the same amount and a date within three days is suggested as the other side; both rows point at each other. Accepting one with `transferAccountId` records one transfer and dismisses the other. A bank row that matches an already recorded transfer on its account is flagged as a likely duplicate. Accepting both sides as transfers in one request is refused (`422`).
+- **Transfer suggestions.** When a row is staged, a pending row in another account with the opposite direction, the same amount and a date within three days is suggested as the other side; both rows point at each other. A `savings` account is never paired with a `credit` account (issue 21): money saved for a purpose returns to checking and checking pays the card, and with equal amounts days apart the two moves must not be matched across them. Such a payment can still be recorded by hand. Accepting one with `transferAccountId` records one transfer and dismisses the other. A bank row that matches an already recorded transfer on its account is flagged as a likely duplicate. Accepting both sides as transfers in one request is refused (`422`).
 - **Category kind.** Checked in the service on every write (manual, CSV accept, proposals at creation and at approval). A stale staged suggestion of the wrong kind is dropped at accept; an explicit one is `422`. Not enforced by a database constraint.
 - **Backfill.** A category used by both income and expense rows is split: the income rows move to a new income category of the same name, so no row loses its category. ADR-0015's "existing income keeps no category" assumed income had none; the M1 API allowed it.
+- **Owed back and refunds (issue 21).** The first plan lowered owed back for every refund, which counted a refund paid into the fund account twice. It now leaves owed back unchanged (changed at plan approval; ADR-0019).
 - **Foreign keys.** Transactions reference accounts with `NO ACTION`, not `RESTRICT`: RESTRICT fires mid-cascade and would block deleting a budget.
 
 ## Acceptance tests
@@ -128,6 +154,7 @@ Decisions made while building, recorded here so the spec stays true (ADR-0015 ha
 | M10-API-1 to API-4 | `apps/web/test/ledger.test.ts`                                                                                                    |
 | M10-DB-1, DB-2     | `packages/db/src/ledger.test.ts`; composite keys also in `packages/db/src/security.test.ts` (M9-D-1 list)                         |
 | M10-E-1, E-2       | `apps/web/e2e/ledger.spec.ts`                                                                                                     |
+| Issue 21           | `apps/web/e2e/funds.spec.ts` (a fund over a year, statements to transfers), `apps/web/e2e/refunds.spec.ts`                        |
 
 ## Demo end state
 

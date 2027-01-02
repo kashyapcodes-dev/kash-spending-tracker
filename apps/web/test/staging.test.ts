@@ -8,6 +8,7 @@ import {
   createUser,
   db,
   inviteAndAccept,
+  seedAccount,
   seedCategory,
   seedPreset,
   seedStaged,
@@ -360,5 +361,219 @@ describe("M5-AZ cross-budget references", () => {
       ).status,
     ).toBe(404);
     expect(await snapshot(B)).toEqual(before);
+  });
+});
+
+describe("AC-20 AC-21 fund money returns through checking", () => {
+  const statements = {
+    checking:
+      "2026-06-25,Card payment,1200.00\n2026-06-23,From travel savings,-1200.00\n",
+    savings: "2026-06-23,To checking,1200.00\n",
+    card: "2026-06-25,Payment received,-1200.00\n",
+  };
+  type File_ = keyof typeof statements;
+  const orders: File_[][] = [
+    ["checking", "savings", "card"],
+    ["checking", "card", "savings"],
+    ["savings", "checking", "card"],
+    ["savings", "card", "checking"],
+    ["card", "checking", "savings"],
+    ["card", "savings", "checking"],
+  ];
+
+  it.each(orders)(
+    "staged %s, %s, %s: pairs savings with checking and checking with the card",
+    async (...order) => {
+      const u = await createUser("fund-pairs");
+      const params = { budgetId: u.budgetId };
+      const account = async (kind: "checking" | "savings" | "credit") =>
+        (await seedAccount(u, u.budgetId, { kind, name: kind })).id;
+      const ids = {
+        checking: await account("checking"),
+        savings: await account("savings"),
+        card: await account("credit"),
+      };
+      for (const file of order) {
+        const r = await stage(
+          u,
+          u.budgetId,
+          upload("Date,Name,Amt\n" + statements[file], {
+            accountId: ids[file],
+            mapping: JSON.stringify({ ...PRESET_MAPPING, importIncome: true }),
+          }),
+        );
+        expect(r.status, JSON.stringify(r.body)).toBe(201);
+      }
+      const list = async () =>
+        (
+          await call<any>("listStaged", {
+            user: u,
+            params,
+            query: { status: "pending" },
+          })
+        ).body.items as any[];
+      const items = await list();
+      const row = (name: string) => items.find(s => s.name === name);
+      const suggested = (name: string) => row(name).suggestedTransferAccountId;
+      expect(suggested("To checking")).toBe(ids.checking);
+      expect(suggested("From travel savings")).toBe(ids.savings);
+      expect(suggested("Card payment")).toBe(ids.card);
+      expect(suggested("Payment received")).toBe(ids.checking);
+
+      const accepted = await call("acceptStaged", {
+        user: u,
+        params,
+        body: {
+          items: [
+            { id: row("To checking").id, transferAccountId: ids.checking },
+            { id: row("Card payment").id, transferAccountId: ids.card },
+          ],
+        },
+      });
+      expect(accepted.status).toBe(200);
+      // Each move is one transfer and its other side is gone.
+      expect(await list()).toEqual([]);
+      const made = (await snapshot(u.budgetId)).transactions;
+      expect(made.map(t => t.type)).toEqual(["transfer", "transfer"]);
+      const summary = await call<any>("reportSummary", {
+        user: u,
+        params,
+        query: { from: "2026-06-01", to: "2026-06-30" },
+      });
+      expect(summary.body.totals).toMatchObject({
+        incomeCents: 0,
+        expenseCents: 0,
+      });
+    },
+  );
+});
+
+describe("AC-11 a money-in row accepted as a refund", () => {
+  const accept = (user: TestUser, budgetId: string, items: unknown[]) =>
+    call<any>("acceptStaged", {
+      user,
+      params: { budgetId },
+      body: { items },
+    });
+  const moneyIn = (over: Parameters<typeof seedStaged>[1] = {}) =>
+    seedStaged(A, {
+      type: "income",
+      name: "Airline credit",
+      amountCents: 40_000,
+      date: "2026-06-12",
+      ...over,
+    });
+
+  it("AC-11 a CSV money-in row lowers spending and leaves income alone", async () => {
+    const u = await createUser("refunds");
+    const params = { budgetId: u.budgetId };
+    const travel = (await seedCategory(u, u.budgetId, "Travel")).id;
+    await seedTransaction(u, u.budgetId, {
+      categoryId: travel,
+      date: "2026-06-10",
+      amountCents: 120_000,
+    });
+    const staged = await stage(
+      u,
+      u.budgetId,
+      upload("Date,Name,Amt\n2026-06-12,Airline credit,-400.00\n", {
+        mapping: JSON.stringify({ ...PRESET_MAPPING, importIncome: true }),
+      }),
+    );
+    expect(staged.status, JSON.stringify(staged.body)).toBe(201);
+    const queue = async () =>
+      (await call<any>("listStaged", { user: u, params })).body.items;
+    const [row] = await queue();
+    const r = await accept(u, u.budgetId, [
+      { id: row.id, asRefund: true, categoryId: travel },
+    ]);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const made = (await snapshot(u.budgetId)).transactions.find(
+      t => t.id === r.body.transactionIds[0],
+    );
+    expect(made).toMatchObject({
+      type: "refund",
+      categoryId: travel,
+      amountCents: 40_000,
+    });
+    // The staged row keeps the bank's direction.
+    expect((await queue())[0]).toMatchObject({
+      type: "income",
+      status: "accepted",
+    });
+    const summary = await call<any>("reportSummary", {
+      user: u,
+      params,
+      query: { from: "2026-06-01", to: "2026-06-30" },
+    });
+    expect(summary.body.totals).toMatchObject({
+      incomeCents: 0,
+      expenseCents: 80_000,
+    });
+  });
+
+  it("AC-11 refuses anything but a money-in row with an expense category", async () => {
+    const salary = (await seedCategory(owner, A, "Salary", "income")).id;
+    const savings = (await seedAccount(owner, A)).id;
+    const out = await seedStaged(A, { name: "Money out" });
+    const moneyInRow = await moneyIn({ suggestedCategoryId: groceries });
+    const good = await moneyIn();
+    const before = await snapshot(A);
+    const ok = { id: good.stagedId, asRefund: true, categoryId: groceries };
+    const id = moneyInRow.stagedId;
+    for (const bad of [
+      { id: out.stagedId, asRefund: true, categoryId: groceries },
+      // A suggestion is not enough: the category must be chosen.
+      { id, asRefund: true },
+      { id, asRefund: true, categoryId: null },
+      { id, asRefund: true, categoryId: salary },
+      { id, asRefund: true, transferAccountId: savings },
+      {
+        id,
+        asRefund: true,
+        categoryId: groceries,
+        transferAccountId: savings,
+      },
+    ]) {
+      const r = await accept(owner, A, [ok, bad]);
+      expect(r.status, JSON.stringify(bad)).toBe(422);
+    }
+    expect(await snapshot(A)).toEqual(before);
+    const pending = await db()
+      .select()
+      .from(schema.stagedTransactions)
+      .where(eq(schema.stagedTransactions.batchId, good.batchId));
+    expect(pending.map(r => r.status)).toEqual(["pending"]);
+  });
+
+  it("AC-11 leaves the other side of a suggested transfer pending", async () => {
+    const savings = (await seedAccount(owner, A)).id;
+    const other = await seedStaged(A, {
+      name: "Other side",
+      amountCents: 40_000,
+      accountId: savings,
+    });
+    const row = await moneyIn({
+      transferPairId: other.stagedId,
+      suggestedTransferAccountId: savings,
+    });
+    const r = await accept(owner, A, [
+      { id: row.stagedId, asRefund: true, categoryId: groceries },
+    ]);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const [left] = await db()
+      .select()
+      .from(schema.stagedTransactions)
+      .where(eq(schema.stagedTransactions.id, other.stagedId));
+    expect(left).toMatchObject({ status: "pending", duplicateOf: null });
+  });
+
+  it("AC-19 a viewer gets 403 and a non-member 404", async () => {
+    const row = await moneyIn();
+    const before = await snapshot(A);
+    const items = [{ id: row.stagedId, asRefund: true, categoryId: groceries }];
+    expect((await accept(viewer, A, items)).status).toBe(403);
+    expect((await accept(stranger, A, items)).status).toBe(404);
+    expect(await snapshot(A)).toEqual(before);
   });
 });

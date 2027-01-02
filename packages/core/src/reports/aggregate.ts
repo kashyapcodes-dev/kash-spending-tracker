@@ -1,5 +1,7 @@
 import {
+  categoryKindOf,
   flowTotals,
+  SPEND_SIGN,
   type CompareResponse,
   type LedgerResponse,
   type LedgerType,
@@ -24,16 +26,17 @@ export const UNCATEGORIZED = "Uncategorized";
 const nameOf = (id: string | null, names: CategoryNames) =>
   id === null ? UNCATEGORIZED : (names.get(id) ?? UNCATEGORIZED);
 
+/** Spending per category: purchases less refunds. `count` is purchases only. */
 function groupExpenses(rows: readonly ReportRow[]) {
   const groups = new Map<
     string | null,
     { totalCents: number; count: number }
   >();
   for (const r of rows) {
-    if (r.type !== "expense") continue;
+    if (categoryKindOf(r.type) !== "expense") continue;
     const g = groups.get(r.categoryId) ?? { totalCents: 0, count: 0 };
-    g.totalCents += r.amountCents;
-    g.count += 1;
+    g.totalCents += SPEND_SIGN[r.type] * r.amountCents;
+    if (r.type === "expense") g.count += 1;
     groups.set(r.categoryId, g);
   }
   return groups;
@@ -49,11 +52,15 @@ export function summarize(
   const days = daysInclusive(range.from, range.to);
   const excluded = new Set(excludedCategoryIds);
   const isExcluded = (r: ReportRow) =>
-    r.type === "expense" && r.categoryId !== null && excluded.has(r.categoryId);
+    categoryKindOf(r.type) === "expense" &&
+    r.categoryId !== null &&
+    excluded.has(r.categoryId);
   const counted = rows.filter(r => !isExcluded(r));
   const { incomeCents, expenseCents, netCents, result } = flowTotals(counted);
   const expenseCount = counted.filter(r => r.type === "expense").length;
-  const excludedExpenseCount = rows.length - counted.length;
+  const excludedExpenseCount = rows.filter(
+    r => r.type === "expense" && isExcluded(r),
+  ).length;
   const categories = [...groupExpenses(rows)].map(([categoryId, g]) => ({
     categoryId,
     name: nameOf(categoryId, names),
@@ -135,8 +142,9 @@ export function summarizePeriod(
   };
 }
 
+// Refunds can leave a period at or below zero, where a percentage change means nothing.
 const pct = (delta: number, base: number): number | null =>
-  base === 0 ? null : delta / base;
+  base > 0 ? delta / base : null;
 
 export function compare(a: Period, b: Period): CompareResponse["comparison"] {
   const byCat = (p: Period) =>
@@ -179,7 +187,8 @@ type LedgerSide = LedgerResponse["income"];
 
 /**
  * Money in and money out by category for the ledger report (M10). Rows with no category, or with
- * a category that no longer exists, land in "Uncategorized". Transfers are left out.
+ * a category that no longer exists, land in "Uncategorized". Transfers are left out. Refunds
+ * lower the money-out side and are not counted as rows of it.
  */
 export function ledgerSides(
   rows: readonly ReportRow[],
@@ -193,15 +202,18 @@ export function ledgerSides(
     let totalCents = 0;
     let count = 0;
     for (const r of rows) {
-      if (r.type !== type) continue;
+      if (categoryKindOf(r.type) !== type) continue;
       const key =
         r.categoryId !== null && names.has(r.categoryId) ? r.categoryId : null;
       const g = groups.get(key) ?? { totalCents: 0, count: 0 };
-      g.totalCents += r.amountCents;
-      g.count += 1;
+      const cents =
+        type === "income" ? r.amountCents : SPEND_SIGN[r.type] * r.amountCents;
+      const purchases = r.type === type ? 1 : 0;
+      g.totalCents += cents;
+      g.count += purchases;
       groups.set(key, g);
-      totalCents += r.amountCents;
-      count += 1;
+      totalCents += cents;
+      count += purchases;
     }
     const categories = [...groups].map(([categoryId, g]) => ({
       categoryId,
