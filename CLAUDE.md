@@ -87,7 +87,7 @@ pnpm db:seed        # development seed: alex@example.test / sam@example.test, pa
 
 Container acceptance tests (needs Docker, builds the image): `docker/test/run.sh`.
 
-`pnpm test` and `pnpm test:e2e` need that Postgres running. Copy `docker/.env.example` to `apps/web/.env.local` for `pnpm dev`.
+`pnpm test` and `pnpm test:e2e` need that Postgres running. For `pnpm dev`, create `apps/web/.env.local` yourself by copying `docker/.env.example`; that file is not in git.
 
 ## Before you say a task is done
 
