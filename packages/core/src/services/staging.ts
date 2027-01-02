@@ -20,6 +20,7 @@ import {
   type ImportPreset,
   type Staged,
   categoryKindOf,
+  type AccountKind,
 } from "@kash/contract";
 import {
   requireBudgetRole,
@@ -52,6 +53,7 @@ import {
   assertAccountsInBudget,
   defaultAccountId,
   extendOpeningDates,
+  loadAccountRows,
 } from "./ledger-accounts";
 import { assertCategoriesInBudget } from "./transactions";
 
@@ -136,6 +138,13 @@ interface TransferCandidate {
   date: string;
   accountId: string;
 }
+
+/**
+ * A fund's money returns to checking, and checking pays the card (ADR-0019). Both moves can carry
+ * the same amount within days, so pairing savings with the card would swallow both.
+ */
+const isSavingsToCard = (a?: AccountKind, b?: AccountKind) =>
+  (a === "savings" && b === "credit") || (a === "credit" && b === "savings");
 
 /**
  * M10: a likely other side of a transfer: the opposite direction, the same amount, a date within
@@ -237,7 +246,7 @@ export async function stageRows(
   const defaultId = await defaultAccountId(ctx);
   const accountId = input.accountId ?? defaultId;
   const T = schema.transactions;
-  const [existing, pendingStaged, sug, pendingOther, transfers] =
+  const [existing, pendingStaged, sug, pendingOther, transfers, accounts] =
     await Promise.all([
       ctx.db
         .select({
@@ -313,10 +322,17 @@ export async function stageRows(
             lte(T.date, to),
           ),
         ),
+      loadAccountRows(ctx),
     ]);
+  const kinds = new Map(accounts.map(a => [a.id, a.kind]));
   const otherSides = pendingOther
     .map(r => ({ ...r, accountId: r.accountId ?? defaultId }))
-    .filter(r => r.accountId !== accountId && r.transferPairId === null);
+    .filter(
+      r =>
+        r.accountId !== accountId &&
+        r.transferPairId === null &&
+        !isSavingsToCard(kinds.get(r.accountId), kinds.get(accountId)),
+    );
   const claimed = new Set<string>();
 
   const [batch] = await ctx.db
