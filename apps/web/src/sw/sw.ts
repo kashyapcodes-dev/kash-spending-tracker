@@ -9,6 +9,11 @@
  * - Sign-out: the page deletes every per-user cache (see lib/pwa.ts) and tells this worker.
  * - A new worker waits; the page shows "Update available" and asks it to take over.
  */
+import {
+  PAGE_BACKGROUND,
+  PAGE_FOREGROUND,
+  PAGE_MUTED_FOREGROUND,
+} from "../lib/theme-colors";
 import { isExpired, signalsSignedOut } from "./cache-policy";
 
 declare const __BUILD_ID__: string;
@@ -27,12 +32,15 @@ const USER_KEY = "/__kash/user";
 
 /**
  * Shown when a page was never saved. Self-contained on purpose: it must render with no
- * network, so it cannot depend on any script or stylesheet of the app.
+ * network, so it cannot depend on any script or stylesheet of the app. Without a script it
+ * follows the system theme, not the manual choice.
  */
 const OFFLINE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline - Kash</title>
-<style>body{font:16px system-ui,sans-serif;margin:0;padding:2rem;max-width:24rem;margin-inline:auto}
-h1{font-size:1.5rem}p{color:#555}a{color:inherit}</style></head><body>
+<style>:root{color-scheme:light dark}
+html{background:${PAGE_BACKGROUND.light}}body{font:16px system-ui,sans-serif;margin:0;padding:2rem;max-width:24rem;margin-inline:auto;background:${PAGE_BACKGROUND.light};color:${PAGE_FOREGROUND.light}}
+h1{font-size:1.5rem}p{color:#555}a{color:inherit}
+@media (prefers-color-scheme:dark){html,body{background:${PAGE_BACKGROUND.dark}}body{color:${PAGE_FOREGROUND.dark}}p{color:${PAGE_MUTED_FOREGROUND.dark}}}</style></head><body>
 <h1>You are offline</h1>
 <p>This page was not saved on this device. Pages you opened recently while signed in are available offline; reconnect to see anything else.</p>
 <p><a href="/app">Try again</a></p></body></html>`;

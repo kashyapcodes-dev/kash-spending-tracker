@@ -2,7 +2,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { PAGE_BACKGROUND } from "./theme-colors";
+import {
+  PAGE_BACKGROUND,
+  PAGE_FOREGROUND,
+  PAGE_MUTED_FOREGROUND,
+} from "./theme-colors";
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const css = readFileSync(join(ROOT, "apps/web/src/app/globals.css"), "utf8");
@@ -86,6 +90,14 @@ describe("theme tokens", () => {
       dark: darkByChoice["--background"],
     });
     expect(PAGE_BACKGROUND.dark).toBe("#111111");
+    expect(PAGE_FOREGROUND).toEqual({
+      light: light["--foreground"],
+      dark: darkByChoice["--foreground"],
+    });
+    expect(PAGE_MUTED_FOREGROUND).toEqual({
+      light: light["--muted-foreground"],
+      dark: darkByChoice["--muted-foreground"],
+    });
   });
 
   describe.each(Object.entries(themes))("%s", (_, tokens) => {
@@ -108,7 +120,6 @@ const LITERAL =
 /** Places that cannot use CSS variables. */
 const ALLOWED_FILES = [
   "apps/web/src/lib/theme-colors.ts",
-  "apps/web/src/app/manifest.ts",
   "apps/web/src/sw/sw.ts",
 ];
 
