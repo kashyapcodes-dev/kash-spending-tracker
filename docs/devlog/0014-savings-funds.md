@@ -1,0 +1,39 @@
+# Devlog 0014: savings funds
+
+- **Date:** 2027-01-02
+- **Milestone:** M10 (issue 21)
+- **Agent and model:** Claude Code; this entry written by Claude Sonnet 5.6
+- **Episode:** not yet published
+
+## Goal of the session
+
+Show what is left in a savings fund set aside for one category, and what checking is still owed from it.
+
+## Prompts
+
+Summarised.
+
+1. The owner's issue described moving money into travel savings each month, paying trips by card and moving the money back, and asked to see what is left without counting anything twice.
+2. The spec and plan were approved. One change came with the approval: a refund paid into the fund account must not count twice.
+3. The agent was then asked to build the planned tasks one at a time, starting with the decision record.
+
+## What happened
+
+1. Design: two independent drafts were compared and combined.
+2. Recorded the refund type, the derived fund figures and the transfer pairing rule.
+
+## Decisions
+
+[ADR-0019](../adr/0019-savings-funds-and-refunds.md).
+
+## Agent mistakes and corrections
+
+- The first definition of owed back lowered it for every refund, so a refund paid into the fund account raised available twice: once through the balance and once through owed back. Both design drafts flagged it, and the rule was changed at plan approval.
+
+## Verification
+
+The repository's `.sr-checks`: lint, typecheck, unit and security tests, build, format and repository checks.
+
+## Next
+
+The link between a category and its fund account, then the fund figures and the refund type.
