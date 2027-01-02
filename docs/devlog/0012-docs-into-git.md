@@ -26,7 +26,7 @@ The owner's messages to the coordinating session, as relayed to the agent:
 
 ## Decisions
 
-No new ADR. The import includes the M9 to M11 documents.
+[ADR-0017](../adr/0017-docs-are-tracked.md) records that specs, ADRs and devlog are tracked and public, reversing PR #1. The import includes the M9 to M11 documents.
 
 ## Agent mistakes and corrections
 
