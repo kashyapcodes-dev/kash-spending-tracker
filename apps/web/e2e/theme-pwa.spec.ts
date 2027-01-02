@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { PAGE_BACKGROUND } from "../src/lib/theme-colors";
 
 const DARK_BACKGROUND = "#111111";
 const BACKGROUND = {
@@ -15,6 +16,16 @@ test("AC-11: the installed app's launch screen is dark", async ({
   expect(manifest.background_color).toBe(DARK_BACKGROUND);
   expect(manifest.theme_color).toBe(DARK_BACKGROUND);
 });
+
+/** The `theme-color` values that apply to the current system setting. */
+const barColors = (page: Page) =>
+  page
+    .locator('meta[name="theme-color"]')
+    .evaluateAll(metas =>
+      (metas as HTMLMetaElement[])
+        .filter(m => matchMedia(m.media).matches)
+        .map(m => m.content),
+    );
 
 /** WCAG 2 contrast ratio between an element's text and the page background. */
 const textContrast = (page: Page, selector: string) =>
@@ -37,7 +48,7 @@ const textContrast = (page: Page, selector: string) =>
   });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`AC-12: a never-saved page opened offline follows a ${scheme} system`, async ({
+  test(`AC-10, AC-12: a never-saved page opened offline follows a ${scheme} system`, async ({
     page,
     context,
   }) => {
@@ -62,6 +73,8 @@ for (const scheme of ["light", "dark"] as const) {
       "background-color",
       BACKGROUND[scheme],
     );
+    // The bar color must not fall back to the manifest's, which is always dark.
+    expect(await barColors(page)).toEqual([PAGE_BACKGROUND[scheme]]);
     for (const selector of ["h1", "p >> nth=0", "a"])
       expect(await textContrast(page, selector)).toBeGreaterThanOrEqual(4.5);
     await expect(page.locator("script")).toHaveCount(0);

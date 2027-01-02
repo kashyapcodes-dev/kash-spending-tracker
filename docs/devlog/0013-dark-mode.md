@@ -25,6 +25,7 @@ Summarised.
 4. Made the manifest colors dark and the offline page follow the system setting.
 5. Added an axe contrast sweep in both themes over routes, dialogs, banners, phone width and widget states, then a manual screenshot pass.
 6. Review found text the sweep never seeded: inactive accounts and rows pending at the bank were dimmed by opacity, and placeholders used half the text color. Both rows now use the muted text color, placeholders take the same token, and the sweep covers all three.
+7. Review also found that the offline page set no bar color, so an installed app showed the dark manifest color over a light page. It now names one per system setting.
 
 ## Decisions
 

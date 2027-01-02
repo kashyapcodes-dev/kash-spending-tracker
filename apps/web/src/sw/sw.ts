@@ -37,6 +37,8 @@ const USER_KEY = "/__kash/user";
  */
 const OFFLINE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline - Kash</title>
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="${PAGE_BACKGROUND.light}">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${PAGE_BACKGROUND.dark}">
 <style>:root{color-scheme:light dark}
 html{background:${PAGE_BACKGROUND.light}}body{font:16px system-ui,sans-serif;margin:0;padding:2rem;max-width:24rem;margin-inline:auto;background:${PAGE_BACKGROUND.light};color:${PAGE_FOREGROUND.light}}
 h1{font-size:1.5rem}p{color:#555}a{color:inherit}
