@@ -34,6 +34,8 @@ import {
   compareResponse,
   summaryQuery,
   summaryResponse,
+  fundsQuery,
+  fundsResponse,
 } from "./reports";
 import {
   bankConnectionListSchema,
@@ -605,6 +607,18 @@ export const endpoints = [
     params: budgetIdParams,
     query: ledgerQuery,
     success: { status: 200, schema: ledgerResponse },
+  },
+  {
+    id: "reportFunds",
+    method: "get",
+    path: "/api/v1/budgets/{budgetId}/reports/funds",
+    summary:
+      "Balance, set aside, spent, owed back and available per savings fund, for a year or all time",
+    access: "viewer",
+    authzNote: "Member.",
+    params: budgetIdParams,
+    query: fundsQuery,
+    success: { status: 200, schema: fundsResponse },
   },
   {
     id: "listTransactions",

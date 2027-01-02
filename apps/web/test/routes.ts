@@ -11,6 +11,7 @@ import * as transaction from "@/app/api/v1/budgets/[budgetId]/transactions/[tran
 import * as summary from "@/app/api/v1/budgets/[budgetId]/reports/summary/route";
 import * as compare from "@/app/api/v1/budgets/[budgetId]/reports/compare/route";
 import * as ledger from "@/app/api/v1/budgets/[budgetId]/reports/ledger/route";
+import * as funds from "@/app/api/v1/budgets/[budgetId]/reports/funds/route";
 import * as accounts from "@/app/api/v1/budgets/[budgetId]/accounts/route";
 import * as account from "@/app/api/v1/budgets/[budgetId]/accounts/[accountId]/route";
 import * as members from "@/app/api/v1/budgets/[budgetId]/members/route";
@@ -92,6 +93,7 @@ export const routeHandlers: Record<EndpointId, Handler> = {
   reportSummary: summary.GET,
   reportCompare: compare.GET,
   reportLedger: ledger.GET,
+  reportFunds: funds.GET,
   listAccounts: accounts.GET,
   createAccount: accounts.POST,
   updateAccount: account.PATCH,

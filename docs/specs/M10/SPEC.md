@@ -48,6 +48,7 @@ A budget behaves as a ledger. Money in and out is accounted for across accounts 
 | PATCH  | `/api/v1/budgets/{budgetId}/accounts/{id}`              | Rename, deactivate, set opening balance, set default                                                | Editor or above; foreign ID `404`               |
 | DELETE | `/api/v1/budgets/{budgetId}/accounts/{id}`              | Delete an account with no transactions and not the default                                          | Owner; lower role `403`; non-member `404`       |
 | GET    | `/api/v1/budgets/{budgetId}/reports/ledger`             | Income and expense by category, net, result, balances for a range                                   | Viewer or above; non-member `404`               |
+| GET    | `/api/v1/budgets/{budgetId}/reports/funds?year=`        | Figures per savings fund, for a year or all time (issue 21)                                         | Viewer or above; non-member `404`               |
 | POST   | `/api/v1/budgets/{budgetId}/transactions`               | Changed: accepts `accountId`, type `transfer` with `toAccountId`                                    | Editor or above; foreign account in body `422`  |
 | GET    | `/api/v1/budgets/{budgetId}/transactions`               | Changed: `accountId` filter                                                                         | Viewer or above; non-member `404`               |
 | POST   | `/api/v1/budgets/{budgetId}/categories`                 | Changed: requires `kind`                                                                            | Editor or above                                 |
@@ -70,6 +71,10 @@ Refused with nothing changed: `422` for a credit account, an account of another 
 Refusals: deleting the default account or one with transactions is `409`; deactivating the default is `409`; an inactive account takes no new rows (`422`). `isDefault` on PATCH accepts only `true` (move the default by choosing another account).
 
 All schemas start in `packages/contract`; every endpoint joins the generated authz table.
+
+### Funds report (issue 21, [ADR-0019](../../adr/0019-savings-funds-and-refunds.md))
+
+Returns `{ year, funds: [{ categoryId, categoryName, accountId, startDate, plannedCents, setAsideCents, spentCents, balanceCents, owedBackCents, availableCents }] }`, by category name; `year` is `null` for all time. Set aside and spent are the period's; balance, owed back and available are as at its end. `plannedCents` is 12 times the monthly target, `null` without one or for all time. Figures are computed on read from the rows, whatever a report exclusion says.
 
 ### Refunds (issue 21, [ADR-0019](../../adr/0019-savings-funds-and-refunds.md))
 
