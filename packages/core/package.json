@@ -12,7 +12,8 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run && TZ=Pacific/Kiritimati vitest run src/dates.test.ts src/dates-presets.test.ts && TZ=Pacific/Pago_Pago vitest run src/dates.test.ts src/dates-presets.test.ts"
+    "test": "vitest run && pnpm test:tz",
+    "test:tz": "TZ=Pacific/Kiritimati vitest run src/dates.test.ts src/dates-presets.test.ts && TZ=Pacific/Pago_Pago vitest run src/dates.test.ts src/dates-presets.test.ts"
   },
   "devDependencies": {
     "@kash/config": "workspace:*",

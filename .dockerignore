@@ -5,6 +5,7 @@
 .git
 .github
 docs
+**/coverage
 **/test-results
 **/playwright-report
 .env

@@ -1,0 +1,11 @@
+# Local mirror of the `ci` job in .github/workflows/ci.yml, one command per line.
+# Needs Node 24+ (in the cloud session put /opt/node24/bin first on PATH) and Postgres on port 54329.
+# Left out: test:e2e (needs the Playwright browser), pnpm audit (non-blocking) and the Docker build.
+pnpm install --frozen-lockfile
+pnpm check:repo
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:security
+pnpm build
