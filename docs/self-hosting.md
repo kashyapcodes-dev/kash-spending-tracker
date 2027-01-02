@@ -147,7 +147,7 @@ Back up `docker/.env` separately. Losing `AUTH_SECRET` signs everyone out. From 
 ## Troubleshooting
 
 - **The `app` container exits immediately.** Read `docker compose -f docker/compose.yml logs app`. A configuration error lists each bad variable, for example `AUTH_SECRET: is still the placeholder value`.
-- **`password authentication failed for user "kash_app"`, with `Role "kash_app" does not exist` in the database log.** The database roles are created only on the first start with an empty database volume, so a volume from before they were added never gets them. Either:
+- **`password authentication failed for user "kash_migrator"` (or `"kash_app"`), with `Role "kash_migrator" does not exist` (or `"kash_app"`) in the database log.** A current image names `kash_migrator`, because it migrates before it starts; an older image, or `AUTO_MIGRATE=false`, names `kash_app`. The database roles are created only on the first start with an empty database volume, so a volume from before they were added never gets them. Either:
   - **Keep your data:** add the roles with the SQL under [Database roles and security settings](#database-roles-and-security-settings-m9).
   - **Start over:** `docker compose -f docker/compose.yml down -v`, then `docker compose -f docker/compose.yml up -d --wait`. **This deletes all data.**
 - **Migrations fail with `permission denied for database kash` (code `42501`, at `CREATE SCHEMA IF NOT EXISTS "drizzle"`).** Docker may be reusing an older app image. Pull the current one with `docker compose -f docker/compose.yml pull app` and run `docker compose -f docker/compose.yml up -d --wait`, or build from your checkout with `docker compose -f docker/compose.yml up -d --wait --build`.
@@ -215,6 +215,11 @@ docker compose -f docker/compose.yml up -d --wait db
 docker compose -f docker/compose.yml exec -T db psql -U kash -d kash -v ON_ERROR_STOP=1 --single-transaction < adopt-roles.sql
 docker compose -f docker/compose.yml up -d --wait
 ```
+
+If the SQL stops with an error, nothing has changed. Fix the file and run it again:
+
+- `role "..." already exists` (left over from an earlier attempt): change `CREATE ROLE` to `ALTER ROLE` on the line of each role that exists. This also sets its password.
+- `schema "drizzle" does not exist` (migrations never ran on this volume): delete the `ALTER SCHEMA drizzle` line. The app creates that schema when it migrates.
 
 Compose sets `DATABASE_URL`, `DATABASE_MIGRATION_URL` and `DATABASE_JOBS_URL` to the new roles itself. In any other setup, point those three at them. Delete `adopt-roles.sql` afterwards, as it holds the passwords.
 
