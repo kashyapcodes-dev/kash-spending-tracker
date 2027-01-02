@@ -12,6 +12,9 @@ import { useBudget, useLoad } from "@/components/use-budget";
 /** Marks a category picker value as "a refund of this category". */
 const REFUND = "refund:";
 
+/** A bank sync runs in the background, so rows can arrive while this page is open. */
+const REFRESH_MS = 5_000;
+
 const msg = (e: unknown) =>
   e instanceof Error ? e.message : "Something went wrong";
 
@@ -25,10 +28,12 @@ export function ReviewView({ budgetId }: { budgetId: string }) {
         query: { status: "pending", limit: 200 },
       }),
     [budgetId],
+    { refreshMs: REFRESH_MS },
   );
   const batches = useLoad(
     () => api.listImportBatches({ params: { budgetId } }),
     [budgetId],
+    { refreshMs: REFRESH_MS },
   );
   const cats = useLoad(
     () => api.listCategories({ params: { budgetId } }),

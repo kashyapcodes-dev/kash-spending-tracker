@@ -24,21 +24,34 @@ export function useBudget(budgetId: string) {
 /**
  * Load something async whenever `deps` change, with a manual reload. Only the latest request
  * counts: an older one that answers late is dropped.
+ *
+ * `refreshMs` also reloads on that interval, for data that changes in the background. A hidden tab
+ * is skipped, and so is a tick while a request is still out, so a slow server still gets to answer.
  */
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
+export function useLoad<T>(
+  load: () => Promise<T>,
+  deps: unknown[],
+  { refreshMs }: { refreshMs?: number } = {},
+) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<string>();
   const latest = useRef(0);
+  const pending = useRef(false);
   const run = useCallback(() => {
     const call = ++latest.current;
     const current = () => call === latest.current;
+    pending.current = true;
     setError(undefined);
-    load().then(
-      result => current() && setData(result),
-      (e: unknown) =>
-        current() &&
-        setError(e instanceof Error ? e.message : "Failed to load"),
-    );
+    load()
+      .then(
+        result => current() && setData(result),
+        (e: unknown) =>
+          current() &&
+          setError(e instanceof Error ? e.message : "Failed to load"),
+      )
+      .finally(() => {
+        if (current()) pending.current = false;
+      });
   }, deps);
   useEffect(run, [run]);
   // The service worker refreshed cached data in the background (stale-while-revalidate).
@@ -46,5 +59,12 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
     window.addEventListener(DATA_CHANGED, run);
     return () => window.removeEventListener(DATA_CHANGED, run);
   }, [run]);
+  useEffect(() => {
+    if (!refreshMs) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible" && !pending.current) run();
+    }, refreshMs);
+    return () => clearInterval(timer);
+  }, [run, refreshMs]);
   return { data, error, reload: run };
 }

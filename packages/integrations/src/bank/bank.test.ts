@@ -3,6 +3,7 @@
  * Plaid /transactions/sync and SimpleFIN protocol 2.0 as read on 2026-11-14.
  */
 import { describe, expect, it } from "vitest";
+import { FakeBank, fakeTx } from "./fake";
 import { plaidProvider } from "./plaid";
 import { simplefinProvider } from "./simplefin";
 import { ProviderError } from "./types";
@@ -238,5 +239,22 @@ describe("M5-U-7 SimpleFIN adapter", () => {
     });
     const err = await p.sync(accessUrl, null, "2026-11-01").catch(e => e);
     expect(err.kind).toBe("auth");
+  });
+});
+
+describe("FakeBank first sync", () => {
+  it("scripts every new connection, and nothing once it has a cursor", async () => {
+    const bank = new FakeBank();
+    const added = [fakeTx({ externalId: "f1" })];
+    bank.firstSync = {
+      added,
+      modified: [],
+      removedIds: [],
+      nextCursor: "after-first",
+    };
+    const p = bank.provider();
+    expect((await p.sync("a", null, "2026-01-01")).added).toEqual(added);
+    expect((await p.sync("b", null, "2026-01-01")).added).toEqual(added);
+    expect((await p.sync("a", "after-first", "2026-01-01")).added).toEqual([]);
   });
 });

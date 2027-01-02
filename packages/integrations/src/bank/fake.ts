@@ -14,6 +14,11 @@ export class FakeBank {
   ];
   /** What the next `sync` returns (consumed). */
   queue: SyncResult[] = [];
+  /**
+   * Answers every sync that has no cursor (a new connection) once `queue` is empty. Never
+   * consumed, so a long-running server gives each connection the same rows.
+   */
+  firstSync: SyncResult | null = null;
   fail: ProviderError | null = null;
   disconnected: string[] = [];
   syncCalls: { secret: string; cursor: string | null; since: string }[] = [];
@@ -34,7 +39,8 @@ export class FakeBank {
         this.syncCalls.push({ secret, cursor, since });
         if (this.fail) throw this.fail;
         return (
-          this.queue.shift() ?? {
+          this.queue.shift() ??
+          (cursor === null ? this.firstSync : null) ?? {
             added: [],
             modified: [],
             removedIds: [],

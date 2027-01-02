@@ -55,6 +55,29 @@ test("M5-E-1 and E-2 map, preview, save preset, review, accept; same header reus
   await expect(page.getByTestId("import-result")).toContainText("1 row(s)");
 });
 
+// A bank sync runs in the background, so its rows can land after Review is already on screen.
+test("M5-E-3 rows staged while Review is open appear without a reload", async ({
+  page,
+}) => {
+  const { budgetId } = await signUp(page, "m5e3live");
+  await page.goto(`/b/${budgetId}/review`);
+  await expect(page.getByText("Nothing to review.")).toBeVisible();
+
+  const other = await page.context().newPage();
+  await other.goto(`/b/${budgetId}/import`);
+  await upload(other, csv("Date,Payee,Amt"));
+  await other.getByRole("button", { name: "Send to review" }).click();
+  await expect(other.getByTestId("import-result")).toContainText(
+    "2 row(s) are waiting",
+  );
+
+  await expect(page.getByTestId("staged-row")).toHaveCount(2, {
+    timeout: 15_000,
+  });
+  // The batch heading arrives with the rows.
+  await expect(page.getByRole("heading", { name: /bank\.csv/ })).toBeVisible();
+});
+
 test("M5-E-3 fake bank: connect, sync, review, dismiss the duplicate, accept the rest", async ({
   page,
 }) => {

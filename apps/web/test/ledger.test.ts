@@ -808,7 +808,7 @@ describe("M10-API-4 CSV import and bank sync accept into the chosen account", ()
 
   it("bank sync: each bank account gets a ledger account and its rows land there", async () => {
     const bank = container().fakeBank!;
-    bank.queue.length = 0;
+    bank.firstSync = null;
     const u = await createUser("bank-acct");
     const [main] = await accountsOf(u);
     // A ledger account already named like the bank's: the new one gets a distinct name.
