@@ -114,6 +114,21 @@ async function seed(page: Page, budgetId: string) {
       row("income", "Pay", 5_000, salary),
     ],
   });
+  // An overspent fund, for the fund panel and the link form.
+  const { id: accountId } = await send<{ id: string }>(
+    page,
+    "post",
+    `${budget}/accounts`,
+    {
+      name: "Eating out savings",
+      kind: "savings",
+      openingBalanceCents: 0,
+      openingDate: lastMonth(),
+    },
+  );
+  await send(page, "patch", `${budget}/categories/${dining}`, {
+    fund: { accountId },
+  });
 }
 
 const query = (groupBy: string, measure: string, extra: object = {}) => ({
@@ -269,6 +284,8 @@ for (const scheme of SCHEMES) {
         "settings",
       ])
         await visit(page, at(section), section);
+      await page.goto(at("categories"));
+      await expect(page.getByTestId("fund-Dining")).toContainText("Overspent");
 
       // The invalid-range error banners.
       await page.goto(at("ledger"));

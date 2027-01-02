@@ -23,6 +23,7 @@ Summarised.
 2. Recorded the refund type, the derived fund figures and the transfer pairing rule.
 3. A money-in bank or CSV row can be accepted as a refund. The category must be chosen: the staged suggestion is for income.
 4. Fund figures and the funds report, computed on read by one pure function.
+5. Fund account linking on the Categories page and a fund panel there and on the dashboard, with end-to-end tests in both themes and at phone width.
 
 ## Decisions
 

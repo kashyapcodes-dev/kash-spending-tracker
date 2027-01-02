@@ -93,6 +93,8 @@ Returns `{ year, funds: [{ categoryId, categoryName, accountId, startDate, plann
 - Ledger page: two category tables (money in, money out), a result line labelled Surplus, Deficit or Break-even, and account balances.
 - Dashboard `classic` template: Net tile reads Surplus or Deficit with colour.
 - Category manager: kind column; income categories selectable on income rows.
+- Fund accounts (issue 21), below the category table: each expense category chooses the savings, checking or cash account that pays for it, with a start date prefilled from the account's opening date, or unlinks it. Refusals show beside the category. Viewers see the links read-only.
+- Savings funds panel (issue 21), on the Categories page and the dashboard: per fund, planned (when there is a target, for a year), set aside, spent, left and owed to checking; a negative left is marked overspent. It shows the current year, any year back to the earliest start date, or all time, and is absent without a fund.
 
 ## Implementation notes
 
