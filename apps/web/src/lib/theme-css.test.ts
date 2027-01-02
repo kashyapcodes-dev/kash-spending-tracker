@@ -64,7 +64,8 @@ const MARKS = on(
     "danger",
   ],
   surfaces,
-);
+  // Focus rings also land on the update banner and the warning banner.
+).concat(on(["ring"], ["primary", "warning-soft"]));
 
 describe("theme tokens", () => {
   it("AC-5: native controls follow the theme", () => {
