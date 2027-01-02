@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CLOSED_PORT } from "./env";
-import { addCategory, addRow, signUp } from "./helpers";
+import { addCategory, addRow, send, signUp } from "./helpers";
 
 const lastMonth = (day: number) => {
   const d = new Date();
@@ -155,4 +155,53 @@ test("M7-E-7 HTML and image links in a reply are shown as text and nothing is fe
   await expect(reply).toContainText("<script>alert(1)</script>");
   await expect(reply.locator("img, script")).toHaveCount(0);
   expect(hits).toEqual([]);
+});
+
+test("AC-11 the proposal card marks refunds on create, update and delete", async ({
+  page,
+}) => {
+  const { budgetId } = await signUp(page, "ac11-proposal");
+  const budget = `/budgets/${budgetId}`;
+  const { id: categoryId } = await send<{ id: string }>(
+    page,
+    "post",
+    `${budget}/categories`,
+    { name: "Travel", kind: "expense" },
+  );
+  const row = (type: string, name: string) => ({
+    type,
+    name,
+    amountCents: 40_000,
+    date: lastMonth(15),
+    categoryId,
+  });
+  const { items } = await send<{ items: { id: string }[] }>(
+    page,
+    "post",
+    `${budget}/transactions`,
+    { items: [row("refund", "Hotel back"), row("refund", "Train back")] },
+  );
+  await send(page, "post", `${budget}/proposals`, {
+    summary: "Refunds beside a purchase",
+    operations: [
+      { op: "transaction.create", data: row("refund", "Flight back") },
+      { op: "transaction.create", data: row("expense", "Flight") },
+      {
+        op: "transaction.update",
+        id: items[0]?.id,
+        data: { amountCents: 100 },
+      },
+      { op: "transaction.delete", id: items[1]?.id },
+    ],
+  });
+
+  await page.goto(`/b/${budgetId}/proposals`);
+  const diff = (name: string) =>
+    page.getByTestId("diff-row").filter({ hasText: name });
+  const label = (name: string) =>
+    diff(name).getByText("Refund", { exact: true });
+  for (const name of ["Flight back", "Hotel back", "Train back"])
+    await expect(label(name)).toBeVisible();
+  await expect(diff("Flight").filter({ hasNotText: "back" })).toBeVisible();
+  await expect(page.getByText("Refund", { exact: true })).toHaveCount(3);
 });

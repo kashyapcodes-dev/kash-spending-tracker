@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import type { Transaction } from "@kash/contract";
 import { parseMoney, currencyExponent } from "@kash/core/money";
 import { Button } from "@/components/ui/button";
-import { ErrorText, Input, Select } from "@/components/ui";
+import { ErrorText, Input, RefundBadge, Select } from "@/components/ui";
 import { ApiError } from "@kash/api-client";
 import { api } from "@/lib/api";
 import { centsToInput, formatMoney, todayLocal } from "@/lib/format";
@@ -409,11 +409,7 @@ export function TransactionsView({
                   <td className="py-2">{t.date}</td>
                   <td>
                     {t.name}
-                    {t.type === "refund" ? (
-                      <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                        Refund
-                      </span>
-                    ) : null}
+                    {t.type === "refund" ? <RefundBadge /> : null}
                     {t.source !== "manual" ? (
                       <span
                         className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"

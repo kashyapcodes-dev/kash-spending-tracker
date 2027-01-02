@@ -1,23 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signUp } from "./helpers";
+import { send, signUp } from "./helpers";
 
 const now = new Date();
 const pad = (n: number) => String(n).padStart(2, "0");
 const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-
-async function send<T>(
-  page: Page,
-  method: "post" | "patch",
-  path: string,
-  data: unknown,
-): Promise<T> {
-  const res = await page.request[method](`/api/v1${path}`, {
-    headers: { "sec-fetch-site": "same-origin" },
-    data,
-  });
-  expect(res.ok(), `${method} ${path}: ${res.status()}`).toBe(true);
-  return (await res.json()) as T;
-}
 
 /** AC-3: $4,500 saved for Travel and $1,200 of it charged to the card. */
 async function seed(page: Page, budgetId: string) {

@@ -42,4 +42,6 @@ The repository's `.sr-checks` (lint, typecheck, unit and security tests, build, 
 
 ## Next
 
-The milestone review. Not covered here: the proposal card shows a proposed refund like any new row, with only the net effect on expenses telling it apart.
+The milestone review.
+
+The review found that the proposal card showed a proposed refund create or delete like an expense, so an approver could not tell which way the money went. Refund rows now carry the same "Refund" label as the Expenses list.

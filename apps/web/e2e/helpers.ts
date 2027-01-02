@@ -70,3 +70,18 @@ export async function waitForOfflineCache(page: Page, paths: string[]) {
     )
     .toBe(true);
 }
+
+/** Call the API as the signed-in user and return the body; fails the test on an error status. */
+export async function send<T>(
+  page: Page,
+  method: "post" | "patch",
+  path: string,
+  data: unknown,
+): Promise<T> {
+  const res = await page.request[method](`/api/v1${path}`, {
+    headers: { "sec-fetch-site": "same-origin" },
+    data,
+  });
+  expect(res.ok(), `${method} ${path}: ${res.status()}`).toBe(true);
+  return (await res.json()) as T;
+}
