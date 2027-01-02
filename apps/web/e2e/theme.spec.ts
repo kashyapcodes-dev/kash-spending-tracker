@@ -300,3 +300,23 @@ test("AC-9: an unrecognised stored value follows the system", async ({
   await expect(control(page)).toHaveValue("system");
   await expectTheme(page, "dark");
 });
+
+test("AC-9: a refused service worker registration raises no error", async ({
+  page,
+}) => {
+  const errors: Error[] = [];
+  page.on("pageerror", e => errors.push(e));
+  // What Chromium does when all site data is blocked.
+  await page.addInitScript(() => {
+    ServiceWorkerContainer.prototype.register = () => {
+      document.documentElement.dataset.registerRefused = "true";
+      return Promise.reject(
+        new DOMException("denied permission", "NotSupportedError"),
+      );
+    };
+  });
+  await page.goto("/sign-in");
+  await expect(html(page)).toHaveAttribute("data-register-refused", "true");
+  await page.waitForLoadState("networkidle");
+  expect(errors).toEqual([]);
+});

@@ -26,6 +26,8 @@ Summarised.
 5. Added an axe contrast sweep in both themes over routes, dialogs, banners, phone width and widget states, then a manual screenshot pass.
 6. Review found text the sweep never seeded: inactive accounts and rows pending at the bank were dimmed by opacity, and placeholders used half the text color. Both rows now use the muted text color, placeholders take the same token, and the sweep covers all three.
 7. Review also found that the offline page set no bar color, so an installed app showed the dark manifest color over a light page. It now names one per system setting.
+8. QA found that a compared line chart never said which line was which. It now has a legend.
+9. QA opened the app with all site data blocked. Theme and control worked, but the refused service worker registration (older than this change) threw; it is now ignored.
 
 ## Decisions
 
@@ -54,5 +56,5 @@ Not verified:
 ## Next
 
 - Check the installed app on real iOS and Android, and the charts in Safari and Firefox. iOS may ignore the manifest's background color, and its translucent status bar may be hard to read in the light theme.
-- Outside this change: the navigation shows the Proposals badge twice; the tokens view uses a `text-destructive` class with no token; the line widget has no legend; the chart currency label is clipped at large values.
+- Outside this change: the navigation shows the Proposals badge twice; the tokens view uses a `text-destructive` class with no token; the chart currency label is clipped at large values.
 - The grid's drag placeholder keeps the library's color.
