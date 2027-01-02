@@ -822,7 +822,8 @@ export function stagingService(db: Database) {
     /**
      * All-or-nothing: every row must be this budget's, pending and posted, or nothing is created.
      * M10: rows land in their account (the default when none). With `transferAccountId` a row
-     * becomes one transfer, and the pending row on the other side of it is dismissed.
+     * becomes one transfer, and the pending row on the other side of it is dismissed. With
+     * `asRefund` a money-in row becomes a refund of the expense category named with it.
      */
     async accept(
       actor: Actor,
@@ -831,6 +832,7 @@ export function stagingService(db: Database) {
         id: string;
         categoryId?: string | null | undefined;
         transferAccountId?: string | undefined;
+        asRefund?: boolean | undefined;
       }[],
     ) {
       return db.transaction(async tx => {
@@ -856,6 +858,19 @@ export function stagingService(db: Database) {
         const planned = items.map((it, index) => {
           const r = byId.get(it.id) as StagedRow;
           const own = r.accountId ?? defaultId;
+          if (it.asRefund) {
+            const refuse = (field: string, message: string) =>
+              validationFailed(message, [
+                { path: ["items", index, field], message },
+              ]);
+            if (r.type !== "income")
+              throw refuse("asRefund", "Only money in can be a refund");
+            if (it.transferAccountId)
+              throw refuse("transferAccountId", "A refund is not a transfer");
+            // A suggestion is for income, so the expense category has to be chosen.
+            if (!it.categoryId)
+              throw refuse("categoryId", "A refund needs an expense category");
+          }
           if (it.transferAccountId) {
             if (it.categoryId)
               throw validationFailed("A transfer has no category", [
@@ -902,7 +917,7 @@ export function stagingService(db: Database) {
           return {
             index,
             r,
-            type: r.type,
+            type: it.asRefund ? ("refund" as const) : r.type,
             accountId: own,
             toAccountId: null,
             categoryId:

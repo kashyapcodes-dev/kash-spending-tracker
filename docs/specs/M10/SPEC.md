@@ -56,7 +56,7 @@ A budget behaves as a ledger. Money in and out is accounted for across accounts 
 | POST   | `/api/v1/budgets/{budgetId}/imports/csv/stage`          | Changed: optional multipart field `accountId`                                                       | Editor or above; foreign account `422`          |
 | GET    | `/api/v1/budgets/{budgetId}/staged-transactions`        | Changed: `accountId` filter; rows carry `accountId`, `suggestedTransferAccountId`, `transferPairId` | Viewer or above                                 |
 | PATCH  | `/api/v1/budgets/{budgetId}/staged-transactions/{id}`   | Changed: `accountId`                                                                                | Editor or above; foreign account `422`          |
-| POST   | `/api/v1/budgets/{budgetId}/staged-transactions/accept` | Changed: per item `transferAccountId`                                                               | Editor or above; foreign account `422`          |
+| POST   | `/api/v1/budgets/{budgetId}/staged-transactions/accept` | Changed: per item `transferAccountId`, `asRefund` (issue 21)                                        | Editor or above; foreign account `422`          |
 | PATCH  | `/api/v1/budgets/{budgetId}/bank-connections/{id}`      | Changed: `accounts[].accountId` relinks a bank account                                              | Owner; foreign account `422`                    |
 | PATCH  | `/api/v1/budgets/{budgetId}/categories/{id}`            | Changed (issue 21): `fund` links or unlinks the account that pays for the category                  | Editor or above; foreign account in body `422`  |
 
@@ -79,6 +79,7 @@ All schemas start in `packages/contract`; every endpoint joins the generated aut
 - Summary, compare, ledger, widget `sum`, `avg` and `net`, budget-vs-actual and proposal previews subtract refunds from spending, so a period can be negative. Counts and largest expenses are purchases only; `avg` is net spending per purchase. A category excluded from reports excludes its refunds, and `excludedExpenseCount` counts expenses only. Compare reports no percentage change against a base of zero or less.
 - `type=expense` (transaction list and widget filter) means expenses and refunds; widget `groupBy: "type"` shows them as one expense group. `type=refund` describes the refunds themselves, with positive sums.
 - A bank or CSV money-in row that matches a recorded refund is flagged as a likely duplicate.
+- Accepting a staged row with `asRefund: true` records a refund instead of income. It needs a money-in row, an explicit expense `categoryId` and no `transferAccountId`; otherwise `422` and nothing in the request is accepted. The staged row keeps the bank's direction, and a suggested transfer's other side stays pending.
 
 ## UI
 

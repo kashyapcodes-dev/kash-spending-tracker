@@ -21,6 +21,7 @@ Summarised.
 
 1. Design: two independent drafts were compared and combined.
 2. Recorded the refund type, the derived fund figures and the transfer pairing rule.
+3. A money-in bank or CSV row can be accepted as a refund. The category must be chosen: the staged suggestion is for income.
 
 ## Decisions
 

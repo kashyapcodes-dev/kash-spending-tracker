@@ -186,6 +186,11 @@ export const acceptStagedBody = z.strictObject({
          * expense. An expense row moves money out to it; an income row moves money in from it.
          */
         transferAccountId: uuidSchema.optional(),
+        /**
+         * Record a money-in row as a refund of spending instead of income (ADR-0019). Needs an
+         * explicit expense `categoryId` and no `transferAccountId`.
+         */
+        asRefund: z.boolean().optional(),
       }),
     )
     .min(1)
