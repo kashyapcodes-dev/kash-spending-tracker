@@ -19,6 +19,8 @@ interface Row {
   categoryId: string;
   /** Empty: the default account. */
   accountId: string;
+  /** Money back for a purchase in the category, on the expense side only. */
+  refund: boolean;
 }
 
 let nextKey = 1;
@@ -29,6 +31,7 @@ const blank = (): Row => ({
   date: todayLocal(),
   categoryId: "",
   accountId: "",
+  refund: false,
 });
 const message = (e: unknown) =>
   e instanceof ApiError
@@ -93,8 +96,10 @@ export function TransactionsView({
       const cents = parseMoney(r.amount, exponent);
       if (!r.name.trim() || cents === null || cents <= 0)
         return setError(`Row ${i + 1}: enter a name and a positive amount`);
+      if (r.refund && !r.categoryId)
+        return setError(`Row ${i + 1}: a refund needs a category`);
       items.push({
-        type: kind,
+        type: r.refund ? ("refund" as const) : kind,
         name: r.name.trim(),
         amountCents: cents,
         date: r.date,
@@ -125,6 +130,7 @@ export function TransactionsView({
           date: c.date,
           categoryId: c.suggestedCategoryId ?? "",
           accountId: "",
+          refund: false,
         })),
       );
       setIssues(
@@ -252,6 +258,19 @@ export function TransactionsView({
                 >
                   ✕
                 </Button>
+                {kind === "expense" ? (
+                  <label className="col-span-full flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      aria-label={`Row ${i + 1} is a refund`}
+                      checked={r.refund}
+                      onChange={e =>
+                        setRow(r.key, { refund: e.target.checked })
+                      }
+                    />
+                    This is a refund
+                  </label>
+                ) : null}
               </div>
             ))}
             <div className="flex flex-wrap gap-2">
@@ -305,131 +324,146 @@ export function TransactionsView({
         </ul>
       ) : null}
 
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-muted-foreground">
-            <th>Date</th>
-            <th>Name</th>
-            <th>Category</th>
-            {showAccounts ? <th>Account</th> : null}
-            <th className="text-right">Amount</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {list.data?.items.map(t =>
-            editing === t.id ? (
-              <tr key={t.id} className="border-t border-border">
-                <td colSpan={showAccounts ? 6 : 5} className="py-2">
-                  <form
-                    onSubmit={e => {
-                      e.preventDefault();
-                      void saveEdit(t, new FormData(e.currentTarget));
-                    }}
-                    className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_2fr_1.5fr_1fr_auto]"
-                  >
-                    <Input
-                      name="date"
-                      type="date"
-                      defaultValue={t.date}
-                      aria-label="Date"
-                    />
-                    <Input
-                      name="name"
-                      defaultValue={t.name}
-                      aria-label="Name"
-                    />
-                    <Select
-                      name="categoryId"
-                      defaultValue={t.categoryId ?? ""}
-                      aria-label="Category"
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-muted-foreground">
+              <th>Date</th>
+              <th>Name</th>
+              <th>Category</th>
+              {showAccounts ? <th>Account</th> : null}
+              <th className="text-right">Amount</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {list.data?.items.map(t =>
+              editing === t.id ? (
+                <tr key={t.id} className="border-t border-border">
+                  <td colSpan={showAccounts ? 6 : 5} className="py-2">
+                    <form
+                      onSubmit={e => {
+                        e.preventDefault();
+                        void saveEdit(t, new FormData(e.currentTarget));
+                      }}
+                      className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_2fr_1.5fr_1fr_auto]"
                     >
-                      <option value="">Uncategorised</option>
-                      {activeCats.map(c => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </Select>
-                    {showAccounts ? (
+                      <Input
+                        name="date"
+                        type="date"
+                        defaultValue={t.date}
+                        aria-label="Date"
+                      />
+                      <Input
+                        name="name"
+                        defaultValue={t.name}
+                        aria-label="Name"
+                      />
                       <Select
-                        name="accountId"
-                        defaultValue={t.accountId}
-                        aria-label="Account"
+                        name="categoryId"
+                        defaultValue={t.categoryId ?? ""}
+                        aria-label="Category"
                       >
-                        {allAccounts
-                          .filter(a => a.isActive || a.id === t.accountId)
-                          .map(a => (
-                            <option key={a.id} value={a.id}>
-                              {a.name}
+                        <option value="">Uncategorised</option>
+                        {/* The row's own category stays offered when deactivated. */}
+                        {cats.data?.items
+                          .filter(
+                            c =>
+                              c.id === t.categoryId ||
+                              (c.isActive && c.kind === kind),
+                          )
+                          .map(c => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
                             </option>
                           ))}
                       </Select>
+                      {showAccounts ? (
+                        <Select
+                          name="accountId"
+                          defaultValue={t.accountId}
+                          aria-label="Account"
+                        >
+                          {allAccounts
+                            .filter(a => a.isActive || a.id === t.accountId)
+                            .map(a => (
+                              <option key={a.id} value={a.id}>
+                                {a.name}
+                              </option>
+                            ))}
+                        </Select>
+                      ) : null}
+                      <Input
+                        name="amount"
+                        defaultValue={centsToInput(t.amountCents, currency)}
+                        aria-label="Amount"
+                      />
+                      <Button type="submit" size="sm">
+                        Save
+                      </Button>
+                    </form>
+                  </td>
+                </tr>
+              ) : (
+                <tr key={t.id} className="border-t border-border">
+                  <td className="py-2">{t.date}</td>
+                  <td>
+                    {t.name}
+                    {t.type === "refund" ? (
+                      <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                        Refund
+                      </span>
                     ) : null}
-                    <Input
-                      name="amount"
-                      defaultValue={centsToInput(t.amountCents, currency)}
-                      aria-label="Amount"
-                    />
-                    <Button type="submit" size="sm">
-                      Save
-                    </Button>
-                  </form>
-                </td>
-              </tr>
-            ) : (
-              <tr key={t.id} className="border-t border-border">
-                <td className="py-2">{t.date}</td>
-                <td>
-                  {t.name}
-                  {t.source !== "manual" ? (
-                    <span
-                      className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
-                      title={`Imported via ${t.source}`}
-                    >
-                      {t.source}
-                    </span>
-                  ) : null}
-                </td>
-                <td>{catName(t.categoryId)}</td>
-                {showAccounts ? <td>{accountName(t.accountId)}</td> : null}
-                <td className="text-right">
-                  {formatMoney(t.amountCents, currency)}
-                </td>
-                <td className="space-x-1 text-right">
-                  {canWrite ? (
-                    <>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={!online}
-                        onClick={() => setEditing(t.id)}
-                        aria-label={`Edit ${t.name}`}
+                    {t.source !== "manual" ? (
+                      <span
+                        className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+                        title={`Imported via ${t.source}`}
                       >
-                        Edit
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Delete ${t.name}`}
-                        disabled={!online}
-                        onClick={async () => {
-                          await api.deleteTransaction({
-                            params: { budgetId, transactionId: t.id },
-                          });
-                          list.reload();
-                        }}
-                      >
-                        Delete
-                      </Button>
-                    </>
-                  ) : null}
-                </td>
-              </tr>
-            ),
-          )}
-        </tbody>
-      </table>
+                        {t.source}
+                      </span>
+                    ) : null}
+                  </td>
+                  <td>{catName(t.categoryId)}</td>
+                  {showAccounts ? <td>{accountName(t.accountId)}</td> : null}
+                  <td className="text-right">
+                    {t.type === "refund" ? "+" : ""}
+                    {formatMoney(t.amountCents, currency)}
+                  </td>
+                  <td className="space-x-1 text-right">
+                    {canWrite ? (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={!online}
+                          onClick={() => setEditing(t.id)}
+                          aria-label={`Edit ${t.name}`}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Delete ${t.name}`}
+                          disabled={!online}
+                          onClick={async () => {
+                            await api.deleteTransaction({
+                              params: { budgetId, transactionId: t.id },
+                            });
+                            list.reload();
+                          }}
+                        >
+                          Delete
+                        </Button>
+                      </>
+                    ) : null}
+                  </td>
+                </tr>
+              ),
+            )}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

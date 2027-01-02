@@ -129,6 +129,10 @@ async function seed(page: Page, budgetId: string) {
   await send(page, "patch", `${budget}/categories/${dining}`, {
     fund: { accountId },
   });
+  // A refund, for its label on Expenses.
+  await send(page, "post", `${budget}/transactions`, {
+    items: [{ ...row("expense", "Returned", 100, dining), type: "refund" }],
+  });
 }
 
 const query = (groupBy: string, measure: string, extra: object = {}) => ({

@@ -94,6 +94,7 @@ Returns `{ year, funds: [{ categoryId, categoryName, accountId, startDate, plann
 - Dashboard `classic` template: Net tile reads Surplus or Deficit with colour.
 - Category manager: kind column; income categories selectable on income rows.
 - Fund accounts (issue 21), below the category table: each expense category chooses the savings, checking or cash account that pays for it, with a start date prefilled from the account's opening date, or unlinks it. Refusals show beside the category. Viewers see the links read-only.
+- Refunds (issue 21): an expense row on the add form can be marked "This is a refund", which requires a category. Expenses lists a refund with a `+` amount and a "Refund" label, and editing keeps it a refund. On the review page a money-in row's category picker has a "Refund of" group of expense categories; choosing one accepts the row as a refund. Widget table rows show a refund as negative, and pie and bar widgets take zero or negative category totals.
 - Savings funds panel (issue 21), on the Categories page and the dashboard: per fund, planned (when there is a target, for a year), set aside, spent, left and owed to checking; a negative left is marked overspent. It shows the current year, any year back to the earliest start date, or all time, and is absent without a fund.
 
 ## Implementation notes

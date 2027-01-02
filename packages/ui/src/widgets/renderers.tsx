@@ -130,31 +130,37 @@ export function StatRenderer(p: RendererProps) {
 }
 
 export function PieRenderer(p: RendererProps) {
-  const series = mergeTail(p.result.series, p.spec.display.maxItems).filter(
-    s => s.value > 0,
-  );
+  const series = mergeTail(p.result.series, p.spec.display.maxItems);
+  // Refunds can leave a total at or below zero: no slice for it, but the table lists it.
+  const slices = series.filter(s => s.value > 0);
   const fmt = money(p);
   return (
     <Chartable
       p={p}
       series={series}
       chart={
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={series}
-              dataKey="value"
-              nameKey="label"
-              outerRadius="80%"
-            >
-              {series.map((s, i) => (
-                <Cell key={s.key} fill={COLORS[i % COLORS.length]} />
-              ))}
-            </Pie>
-            <Tooltip formatter={v => fmt(Number(v))} />
-            {p.spec.display.showLegend ? <Legend /> : null}
-          </PieChart>
-        </ResponsiveContainer>
+        slices.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Nothing to chart: no total is above zero.
+          </p>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={slices}
+                dataKey="value"
+                nameKey="label"
+                outerRadius="80%"
+              >
+                {slices.map((s, i) => (
+                  <Cell key={s.key} fill={COLORS[i % COLORS.length]} />
+                ))}
+              </Pie>
+              <Tooltip formatter={v => fmt(Number(v))} />
+              {p.spec.display.showLegend ? <Legend /> : null}
+            </PieChart>
+          </ResponsiveContainer>
+        )
       }
     />
   );
@@ -265,7 +271,11 @@ export function TableRenderer(p: RendererProps) {
                     {r.category ?? ""}
                   </td>
                   <td className="text-right whitespace-nowrap">
-                    {formatValue(r.amountCents, "cents", p.currency)}
+                    {formatValue(
+                      r.type === "refund" ? -r.amountCents : r.amountCents,
+                      "cents",
+                      p.currency,
+                    )}
                   </td>
                 </tr>
               ))
@@ -297,7 +307,10 @@ export function BudgetVsActualRenderer(p: RendererProps) {
           {p.result.series.map(s => {
             const over = s.remaining !== undefined && s.remaining < 0;
             const pct = s.target
-              ? Math.min(100, Math.round((s.value / s.target) * 100))
+              ? Math.max(
+                  0,
+                  Math.min(100, Math.round((s.value / s.target) * 100)),
+                )
               : 0;
             return (
               <tr key={s.key} className="border-t border-border align-top">

@@ -160,3 +160,54 @@ describe("M6-U-7 renderers", () => {
     expect(html).toContain("-$5.00");
   });
 });
+
+describe("M10 refunds and negative totals", () => {
+  const html = (type: (typeof WIDGET_TYPES)[number], slot: QueryResult) =>
+    renderToStaticMarkup(
+      <WidgetView spec={parse(type)} slot={slot} currency="USD" />,
+    );
+  const refunded = [
+    { key: "a", label: "Groceries", value: 3500 },
+    { key: "t", label: "Travel", value: -400 },
+  ];
+
+  it("table rows show a refund as negative", () => {
+    const rows = resultFor(parse("table"));
+    const out = html("table", {
+      ...rows,
+      rows: rows.rows?.map(r => ({ ...r, type: "refund" as const })),
+    });
+    if (rows.rows) expect(out).toContain("-$10.00");
+  });
+
+  it.each(["pie", "bar"] as const)(
+    "%s renders a negative and a zero category total",
+    type => {
+      for (const values of [refunded, [{ ...refunded[1]! }]]) {
+        const out = html(type, {
+          series: [...values, { key: "z", label: "Zero", value: 0 }],
+          unit: "cents",
+          range,
+        });
+        expect(out).toContain(parse(type).title);
+        expect(out).not.toContain("NaN");
+      }
+    },
+  );
+
+  it("pie says so when no category has spending to slice", () => {
+    expect(
+      html("pie", { series: [refunded[1]!], unit: "cents", range }),
+    ).toContain("Nothing to chart");
+  });
+
+  it("budget vs actual draws an empty bar for a negative actual", () => {
+    const out = html("budget-vs-actual", {
+      series: [{ ...refunded[1]!, target: 1000, remaining: 1400 }],
+      unit: "cents",
+      range,
+    });
+    expect(out).toContain("width:0%");
+    expect(out).toContain("-$4.00");
+  });
+});
