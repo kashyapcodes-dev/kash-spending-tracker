@@ -9,8 +9,8 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const problems: string[] = [];
 
-// Everything under docs/ except self-hosting.md is kept out of git (.gitignore), so a clone or CI
-// runner does not have it. Checks on those files run only where they exist.
+// docs/ is tracked, so a normal clone has the specs. In a tree without docs/specs, checks on docs
+// other than self-hosting.md are skipped.
 const hasLocalDocs = existsSync(join(root, "docs", "specs"));
 const isLocalOnly = (path: string) => {
   const inDocs = relative(join(root, "docs"), path);

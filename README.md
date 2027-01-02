@@ -2,7 +2,7 @@
 
 A self-hostable, open-source budgeting app: track expenses and income, share a budget with your household, import from your bank, and ask an AI agent about your money.
 
-Kash is being built in public for [kashyap.codes](https://kashyap.codes). The premise of the series is that AI agents do all of the development work against written specs, and every prompt, decision and agent mistake is recorded in this repo.
+Kash is being built in public for [kashyap.codes](https://kashyap.codes). The premise of the series is that AI agents do all of the development work against written specs, and this repo records every decision and agent mistake, with a summary of the prompts.
 
 ## Status
 

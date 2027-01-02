@@ -11,7 +11,7 @@ Kash is an open-source (AGPL-3.0), self-hostable budgeting app, built in public.
 1. **Work from the spec.** Every change belongs to a milestone in `docs/specs/M{n}/SPEC.md`. Read the spec and the ADRs it cites before writing code. The acceptance tests in the spec define "done".
 2. **Do not re-open locked decisions.** [ADR-0001](docs/adr/0001-foundational-decisions.md) records decisions the owner has made. If a spec or an ADR seems wrong, stop and say so; do not work around it silently.
 3. **Record new decisions as ADRs.** A choice that a future contributor would otherwise have to rediscover (a library, a data shape, a trade-off) gets a new file in `docs/adr/` using the template. Number them in order. Never edit an accepted ADR's decision; supersede it with a new one.
-4. **Write the devlog.** Each working session adds or extends an entry in `docs/devlog/` using the template: the prompts given, what was decided, what the agent got wrong and how it was caught. Mistakes are content here. Do not tidy them away.
+4. **Write the devlog.** Each working session adds or extends an entry in `docs/devlog/` using the template: a summary of the prompts given, what was decided, what the agent got wrong and how it was caught. Mistakes are content here. Do not tidy them away.
 5. **Keep the spec truthful.** If implementation shows a spec is wrong or incomplete, update the spec in the same pull request and note it in the devlog.
 
 ## Non-negotiable rules
@@ -87,7 +87,7 @@ pnpm db:seed        # development seed: alex@example.test / sam@example.test, pa
 
 Container acceptance tests (needs Docker, builds the image): `docker/test/run.sh`.
 
-`pnpm test` and `pnpm test:e2e` need that Postgres running. Copy `docker/.env.example` to `apps/web/.env.local` for `pnpm dev`.
+`pnpm test` and `pnpm test:e2e` need that Postgres running. For `pnpm dev`, create `apps/web/.env.local` yourself by copying `docker/.env.example`; that file is not in git.
 
 ## Before you say a task is done
 
