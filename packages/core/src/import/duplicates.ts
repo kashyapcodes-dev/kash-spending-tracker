@@ -1,3 +1,4 @@
+import type { LedgerType } from "@kash/contract";
 import { addDays } from "../dates";
 import { buildTokenOrderRegex, normalizeForMatch } from "./categorize";
 
@@ -6,7 +7,7 @@ export const DUPLICATE_WINDOW_DAYS = 3;
 export interface Comparable {
   id: string;
   /** A transfer never matches a bank row (see `stageRows` for transfer legs). */
-  type: "expense" | "income" | "transfer";
+  type: LedgerType;
   name: string;
   amountCents: number;
   date: string;
@@ -29,7 +30,8 @@ export function namesMatch(a: string, b: string): boolean {
 
 /**
  * The likely duplicate of `row` among `existing` (M5): same type and amount, a date within
- * three days and a matching name. The closest date wins.
+ * three days and a matching name. The closest date wins. A bank only knows money in or out, so an
+ * existing refund counts as money in.
  */
 export function findLikelyDuplicate<T extends Comparable>(
   row: Omit<Comparable, "id">,
@@ -37,7 +39,8 @@ export function findLikelyDuplicate<T extends Comparable>(
 ): T | null {
   let best: { item: T; gap: number } | null = null;
   for (const e of existing) {
-    if (e.type !== row.type || e.amountCents !== row.amountCents) continue;
+    const type = e.type === "refund" ? "income" : e.type;
+    if (type !== row.type || e.amountCents !== row.amountCents) continue;
     const gap = daysApart(e.date, row.date);
     if (gap > DUPLICATE_WINDOW_DAYS || !namesMatch(e.name, row.name)) continue;
     if (!best || gap < best.gap) best = { item: e, gap };

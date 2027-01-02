@@ -71,6 +71,15 @@ Refusals: deleting the default account or one with transactions is `409`; deacti
 
 All schemas start in `packages/contract`; every endpoint joins the generated authz table.
 
+### Refunds (issue 21, [ADR-0019](../../adr/0019-savings-funds-and-refunds.md))
+
+`refund` is a fourth transaction type (migration `0008`): money into an account, carrying an expense category. It lowers spending in the month it is dated and is never income.
+
+- `POST` and `PATCH` on transactions, and the agent's proposals, refuse (`422`) a refund that is created, becomes one or has its category cleared without an expense category. Switching between expense and refund keeps the category. Deleting the category leaves an uncategorised refund.
+- Summary, compare, ledger, widget `sum`, `avg` and `net`, budget-vs-actual and proposal previews subtract refunds from spending, so a period can be negative. Counts and largest expenses are purchases only; `avg` is net spending per purchase. A category excluded from reports excludes its refunds, and `excludedExpenseCount` counts expenses only. Compare reports no percentage change against a base of zero or less.
+- `type=expense` (transaction list and widget filter) means expenses and refunds; widget `groupBy: "type"` shows them as one expense group. `type=refund` describes the refunds themselves, with positive sums.
+- A bank or CSV money-in row that matches a recorded refund is flagged as a likely duplicate.
+
 ## UI
 
 - Accounts page: list with balances, add, rename, set opening balance. Hidden behind a single "Account" selector default when the budget has one account.

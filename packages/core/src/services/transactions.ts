@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm";
 import { schema, type Database } from "@kash/db";
 import {
+  categoryKindOf,
   transactionShapeIssues,
   type ListTransactionsQuery,
   type NewTransaction,
@@ -72,8 +73,9 @@ const toTransaction = (r: Row): Transaction => ({
 
 /**
  * Every referenced category must belong to the budget in `ctx` (else `validation_failed`, 422), and
- * its kind must match the transaction type (M10-U-6): income rows take income categories, expense
- * rows expense categories. Transfers have no category (checked by the shape rules).
+ * its kind must match the transaction type (M10-U-6, `categoryKindOf`): income rows take income
+ * categories, expense and refund rows expense categories. Transfers have no category (checked by
+ * the shape rules).
  */
 export async function assertCategoriesInBudget(
   ctx: BudgetContext,
@@ -109,13 +111,10 @@ export async function assertCategoriesInBudget(
       })),
     );
   }
-  const wrongKind = refs.filter(
-    r =>
-      r.categoryId &&
-      r.type &&
-      r.type !== "transfer" &&
-      kinds.get(r.categoryId) !== r.type,
-  );
+  const wrongKind = refs.filter(r => {
+    const kind = r.type && categoryKindOf(r.type);
+    return r.categoryId && kind && kinds.get(r.categoryId) !== kind;
+  });
   if (wrongKind.length > 0)
     throw validationFailed(
       "The category's kind does not match the transaction type",
@@ -139,6 +138,25 @@ function assertShape(
         message: i.message,
       })),
     );
+}
+
+/**
+ * A refund says which spending it takes back, so one that is entered or re-categorised needs a
+ * category (ADR-0019). Only deleting the category leaves a refund without one.
+ */
+function assertRefundCategory(
+  index: number | null,
+  type: TransactionType,
+  categoryId: string | null,
+): void {
+  if (type !== "refund" || categoryId) return;
+  const message = "A refund needs an expense category";
+  throw validationFailed(message, [
+    {
+      path: index === null ? ["categoryId"] : ["items", index, "categoryId"],
+      message,
+    },
+  ]);
 }
 
 /** Load a transaction scoped to the budget in `ctx`. Another budget's id is `not_found`. */
@@ -185,7 +203,10 @@ export function transactionService(db: Database) {
     async list(actor: Actor, budgetId: string, q: ListTransactionsQuery) {
       const ctx = await requireBudgetRole(db, actor, budgetId, "viewer");
       const conds: (SQL | undefined)[] = [eq(t.budgetId, ctx.budgetId)];
-      if (q.type) conds.push(eq(t.type, q.type));
+      // "expense" means the expense side: purchases and the refunds that take them back.
+      if (q.type === "expense")
+        conds.push(inArray(t.type, ["expense", "refund"]));
+      else if (q.type) conds.push(eq(t.type, q.type));
       if (q.from) conds.push(sql`${t.date} >= ${q.from}`);
       if (q.to) conds.push(sql`${t.date} <= ${q.to}`);
       if (q.categoryId === "none") conds.push(isNull(t.categoryId));
@@ -235,7 +256,10 @@ export function transactionService(db: Database) {
           toAccountId: it.toAccountId ?? null,
           categoryId: it.categoryId ?? null,
         }));
-        resolved.forEach((it, index) => assertShape(index, it));
+        resolved.forEach((it, index) => {
+          assertShape(index, it);
+          assertRefundCategory(index, it.type, it.categoryId);
+        });
         await assertAccountsInBudget(
           ctx,
           tx,
@@ -304,7 +328,7 @@ export function transactionService(db: Database) {
         const categoryId =
           body.categoryId !== undefined
             ? body.categoryId
-            : typeChanged
+            : categoryKindOf(type) !== categoryKindOf(cur.type)
               ? null
               : cur.categoryId;
         const toAccountId =
@@ -315,6 +339,8 @@ export function transactionService(db: Database) {
               : null;
         const accountId = body.accountId ?? cur.accountId;
         assertShape(null, { type, accountId, toAccountId, categoryId });
+        if (typeChanged || categoryId !== cur.categoryId)
+          assertRefundCategory(null, type, categoryId);
         await assertAccountsInBudget(
           ctx,
           tx,

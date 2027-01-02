@@ -19,6 +19,7 @@ import {
   type CsvMapping,
   type ImportPreset,
   type Staged,
+  categoryKindOf,
 } from "@kash/contract";
 import {
   requireBudgetRole,
@@ -943,7 +944,7 @@ export function stagingService(db: Database) {
             ).map(c => [c.id, c.kind]),
           );
           for (const p of suggested)
-            if (kinds.get(p.categoryId as string) !== p.type)
+            if (kinds.get(p.categoryId as string) !== categoryKindOf(p.type))
               p.categoryId = null;
         }
         const transactionIds: string[] = [];

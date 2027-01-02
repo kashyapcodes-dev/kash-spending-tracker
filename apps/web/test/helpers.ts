@@ -291,7 +291,7 @@ export async function seedTransaction(
   user: TestUser,
   budgetId: string,
   t: {
-    type?: "expense" | "income" | "transfer";
+    type?: "expense" | "income" | "transfer" | "refund";
     name?: string;
     amountCents?: number;
     date?: string;

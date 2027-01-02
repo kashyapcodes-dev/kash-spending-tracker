@@ -25,6 +25,8 @@ export const transactionType = pgEnum("transaction_type", [
   "income",
   // M10 (ADR-0015): money moved between two accounts of the budget.
   "transfer",
+  // M10 (ADR-0019): money back for a purchase.
+  "refund",
 ]);
 /** Direction of a staged row: a bank feed only knows money in or out. */
 export const flowType = pgEnum("flow_type", ["expense", "income"]);

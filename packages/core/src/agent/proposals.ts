@@ -6,8 +6,11 @@
 import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { schema, type Database } from "@kash/db";
 import {
+  categoryKindOf,
   MAX_PROPOSAL_OPERATIONS,
   proposalOperationsSchema,
+  SPEND_SIGN,
+  type TransactionType,
   type CategoryRef,
   type Proposal,
   type ProposalOperation,
@@ -208,14 +211,13 @@ async function validateKinds(
   const updateIds: string[] = [];
   const stagedIds: string[] = [];
   for (const op of ops) {
-    if (op.op === "transaction.update" && op.data.type === undefined)
-      updateIds.push(op.id);
+    if (op.op === "transaction.update") updateIds.push(op.id);
     if (op.op === "staged.accept") stagedIds.push(...op.items.map(i => i.id));
   }
-  const [txTypes, stagedTypes] = await Promise.all([
+  const [txRows, stagedTypes] = await Promise.all([
     updateIds.length
       ? ctx.db
-          .select({ id: T.id, type: T.type })
+          .select({ id: T.id, type: T.type, categoryId: T.categoryId })
           .from(T)
           .where(and(eq(T.budgetId, ctx.budgetId), inArray(T.id, updateIds)))
       : [],
@@ -226,9 +228,29 @@ async function validateKinds(
           .where(and(eq(S.budgetId, ctx.budgetId), inArray(S.id, stagedIds)))
       : [],
   ]);
-  const txType = new Map(txTypes.map(r => [r.id, r.type as string]));
+  const current = new Map(txRows.map(r => [r.id, r]));
   const stType = new Map(stagedTypes.map(r => [r.id, r.type as string]));
+  const needsCategory = (index: number) =>
+    bad(index, "A refund needs an expense category");
   ops.forEach((op, index) => {
+    if (op.op === "transaction.create" && op.data.type === "refund")
+      if (!op.data.categoryId) throw needsCategory(index);
+    if (op.op === "transaction.update") {
+      const cur = current.get(op.id);
+      const type = op.data.type ?? cur?.type;
+      // The rule the service applies at approval: an entered or re-categorised refund has one.
+      const keeps =
+        cur && type && categoryKindOf(type) === categoryKindOf(cur.type);
+      const categoryId =
+        op.data.categoryId !== undefined
+          ? op.data.categoryId
+          : keeps
+            ? cur.categoryId
+            : null;
+      const changed = type !== cur?.type || categoryId !== cur?.categoryId;
+      if (type === "refund" && !categoryId && changed)
+        throw needsCategory(index);
+    }
     if (op.op === "transaction.create" && op.data.categoryId)
       checks.push({
         index,
@@ -238,7 +260,7 @@ async function validateKinds(
     if (op.op === "transaction.update" && op.data.categoryId)
       checks.push({
         index,
-        type: op.data.type ?? txType.get(op.id) ?? "",
+        type: op.data.type ?? current.get(op.id)?.type ?? "",
         categoryId: op.data.categoryId,
       });
     if (op.op === "staged.accept")
@@ -272,7 +294,7 @@ async function validateKinds(
         })()
       : kinds.get(c.categoryId as string);
     if (c.type === "transfer") throw bad(c.index, "A transfer has no category");
-    if (kind && kind !== c.type)
+    if (kind && kind !== categoryKindOf(c.type as TransactionType))
       throw bad(
         c.index,
         `Use ${c.type === "income" ? "an income" : "an expense"} category`,
@@ -295,8 +317,8 @@ async function buildPreview(
   };
   // Transfers move money between accounts: neither income nor expense (ADR-0015).
   const delta = (type: string, cents: number) => {
-    if (type === "expense") totals.expenseDeltaCents += cents;
-    else if (type === "income") totals.incomeDeltaCents += cents;
+    totals.expenseDeltaCents += SPEND_SIGN[type as TransactionType] * cents;
+    if (type === "income") totals.incomeDeltaCents += cents;
   };
   for (const [index, op] of ops.entries()) {
     const before = await snapshot(ctx, op);
