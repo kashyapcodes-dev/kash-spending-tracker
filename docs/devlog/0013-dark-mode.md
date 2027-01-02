@@ -40,11 +40,15 @@ Summarised.
 - The select was first wrapped in its label, so its accessible name was not exactly "Theme". An end-to-end test caught it; switched to `label htmlFor`.
 - The dark focus ring was only 2.74:1 on the update banner's button. Found by hand during the contrast sweep, then covered by a token test.
 - The sweep only judged states it had seeded, and axe does not judge placeholders, so a clean run had missed all three. The independent review caught it.
+- The compared line chart had no legend, so its two periods could not be told apart. The tasks, the contrast sweep and two review rounds passed it; QA caught it against the acceptance criterion. The two lines still differ by hue only.
+- A refused service worker registration threw on every page with site data blocked. The tasks and review did not open the app that way; QA did.
 - The first test data for the sweep was skipped entirely, because the CSV import assumed positive amounts were expenses for those headers.
 
 ## Verification
 
 Each task ran its own checks and the repository's `.sr-checks`: lint, typecheck, unit and security tests, build, format and repository checks. The full end-to-end suite passed during the toggle task (56 tests) and again in the contrast task. One import test (M5-E-3) failed once and passed on rerun, probably timing. axe reported no contrast violations, and a deliberately bad element was caught.
+
+At the end, review passed after three rounds and QA passed on a fresh clone with the full end-to-end suite (69 tests).
 
 Not verified:
 
@@ -58,3 +62,4 @@ Not verified:
 - Check the installed app on real iOS and Android, and the charts in Safari and Firefox. iOS may ignore the manifest's background color, and its translucent status bar may be hard to read in the light theme.
 - Outside this change: the navigation shows the Proposals badge twice; the tokens view uses a `text-destructive` class with no token; the chart currency label is clipped at large values.
 - The grid's drag placeholder keeps the library's color.
+- At 360 px wide, chart-view widgets draw no chart. Older than this change, found in QA.
