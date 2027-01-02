@@ -24,6 +24,7 @@ Summarised.
 3. Added the theme controller, boot script, footer select and `color-scheme` meta tag.
 4. Made the manifest colors dark and the offline page follow the system setting.
 5. Added an axe contrast sweep in both themes over routes, dialogs, banners, phone width and widget states, then a manual screenshot pass.
+6. Review found text the sweep never seeded: inactive accounts and rows pending at the bank were dimmed by opacity, and placeholders used half the text color. Both rows now use the muted text color, placeholders take the same token, and the sweep covers all three.
 
 ## Decisions
 
@@ -35,6 +36,7 @@ Summarised.
 - zod's `eval` probe had been raising a policy violation on every page before this work. The toggle task's no-violation requirement exposed it; fixed with `jitless`, policy unchanged.
 - The select was first wrapped in its label, so its accessible name was not exactly "Theme". An end-to-end test caught it; switched to `label htmlFor`.
 - The dark focus ring was only 2.74:1 on the update banner's button. Found by hand during the contrast sweep, then covered by a token test.
+- The sweep only judged states it had seeded, and axe does not judge placeholders, so a clean run had missed all three. The independent review caught it.
 - The first test data for the sweep was skipped entirely, because the CSV import assumed positive amounts were expenses for those headers.
 
 ## Verification

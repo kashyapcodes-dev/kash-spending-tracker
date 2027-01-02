@@ -5,7 +5,8 @@ import { signUp } from "./helpers";
 /**
  * axe `color-contrast` over every screen, dialog, panel, banner and widget state, in both themes.
  * axe does not judge chart marks, SVG text, focus rings or input borders: theme-css.test.ts holds
- * those token pairs to their ratios.
+ * those token pairs to their ratios. axe does not judge placeholders either, so they must take the
+ * muted text token, which is held the same way.
  */
 const SCHEMES = ["light", "dark"] as const;
 
@@ -22,6 +23,23 @@ async function scan(page: Page, screen: string) {
       screen,
     )
     .toEqual([]);
+  expect.soft(await offTokenPlaceholders(page), screen).toEqual([]);
+}
+
+/** Enabled controls whose placeholder does not take the muted text color. */
+function offTokenPlaceholders(page: Page) {
+  return page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("span"));
+    probe.style.color = "var(--muted-foreground)";
+    const token = getComputedStyle(probe).color;
+    probe.remove();
+    return [...document.querySelectorAll("[placeholder]:not(:disabled)")]
+      .map(el => ({
+        placeholder: el.getAttribute("placeholder"),
+        color: getComputedStyle(el, "::placeholder").color,
+      }))
+      .filter(p => p.color !== token);
+  });
 }
 
 /** Load a screen, wait for its data to arrive, then scan it. */
@@ -44,7 +62,7 @@ const lastMonth = () => {
 
 async function send<T>(
   page: Page,
-  method: "post" | "put",
+  method: "post" | "put" | "patch",
   path: string,
   data: unknown,
 ): Promise<T> {
@@ -369,6 +387,49 @@ for (const scheme of SCHEMES) {
     test.describe("widgets", () => {
       // So that page.route sees every request.
       test.use({ serviceWorkers: "block" });
+
+      test(`AC-7: an inactive account and a row pending at the bank (${scheme})`, async ({
+        page,
+      }) => {
+        const { budgetId } = await signUp(page, `dimmed-${scheme}`);
+        const accounts = `/budgets/${budgetId}/accounts`;
+        const { id } = await send<{ id: string }>(page, "post", accounts, {
+          name: "Old card",
+          kind: "credit",
+          openingBalanceCents: -2_500,
+          openingDate: today(),
+        });
+        await send(page, "patch", `${accounts}/${id}`, { isActive: false });
+
+        await page.goto(`/b/${budgetId}/accounts`);
+        await expect(
+          page.getByTestId("account-row").filter({ hasText: "inactive" }),
+        ).toBeVisible();
+        await scan(page, "inactive account");
+
+        // The fake bank has no pending rows, so one staged row is reported as pending.
+        await page.route(/\/staged-transactions(\?|$)/, async route => {
+          const res = await route.fetch();
+          const body = (await res.json()) as { items: object[] };
+          Object.assign(body.items[0] ?? {}, { pendingAtBank: true });
+          await route.fulfill({ response: res, json: body });
+        });
+        await page.goto(`/b/${budgetId}/import`);
+        await page.waitForLoadState("networkidle");
+        await page.getByLabel("CSV file").setInputFiles({
+          name: "bank.csv",
+          mimeType: "text/csv",
+          buffer: Buffer.from(
+            `Date,Description,Amount\n${today()},Market,30.00\n`,
+          ),
+        });
+        await expect(page.getByTestId("csv-preview")).toContainText("Market");
+        await page.getByRole("button", { name: "Send to review" }).click();
+        await expect(page.getByTestId("import-result")).toBeVisible();
+        await page.goto(`/b/${budgetId}/review`);
+        await expect(page.getByText(/Still pending at the bank/)).toBeVisible();
+        await scan(page, "row pending at the bank");
+      });
 
       test(`AC-6, AC-7: every widget type and state, and the editor (${scheme})`, async ({
         page,

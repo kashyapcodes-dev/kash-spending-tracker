@@ -163,7 +163,7 @@ export function ReviewView({ budgetId }: { budgetId: string }) {
                 key={s.id}
                 data-testid="staged-row"
                 className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2 ${
-                  s.pendingAtBank ? "opacity-50" : ""
+                  s.pendingAtBank ? "text-muted-foreground" : ""
                 }`}
               >
                 {canWrite ? (

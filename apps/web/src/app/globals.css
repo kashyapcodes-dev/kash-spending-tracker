@@ -125,6 +125,11 @@ body {
   color: var(--foreground);
 }
 
+/* Tailwind's default, half the text color, is below AA. Unlayered, so it outranks preflight. */
+::placeholder {
+  color: var(--muted-foreground);
+}
+
 /* Mobile (M4): tables scroll inside their own box, and touch targets are at least 44px. */
 @media (max-width: 767px) {
   table {
