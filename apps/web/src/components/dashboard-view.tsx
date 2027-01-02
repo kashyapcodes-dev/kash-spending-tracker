@@ -412,7 +412,7 @@ export function DashboardView({ budgetId }: { budgetId: string }) {
       {conflict ? (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded border border-amber-400 bg-amber-50 p-2 text-sm text-amber-900"
+          className="flex items-center gap-2 rounded border border-warning-border bg-warning-soft p-2 text-sm text-warning"
         >
           This dashboard changed elsewhere.
           <Button

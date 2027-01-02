@@ -15,7 +15,13 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
-  use: { baseURL: `http://localhost:${PORT}` },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    // Lets a machine with its own Chromium skip Playwright's download.
+    launchOptions: process.env.KASH_CHROMIUM_PATH
+      ? { executablePath: process.env.KASH_CHROMIUM_PATH }
+      : {},
+  },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   // Runs the production build (turbo's test:e2e depends on build) against a throwaway database.
   webServer: [

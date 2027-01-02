@@ -311,7 +311,7 @@ export function ChatPanel({ budgetId }: { budgetId: string }) {
           >
             <input
               aria-label="Message"
-              className="h-9 flex-1 rounded-md border border-border bg-background px-3 text-sm"
+              className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-sm"
               placeholder="Ask a question…"
               value={text}
               onChange={e => setText(e.target.value)}

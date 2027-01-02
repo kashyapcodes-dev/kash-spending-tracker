@@ -34,7 +34,7 @@ export function PwaProvider() {
         notifyDataChanged();
     });
     window.addEventListener("online", notifyDataChanged);
-    void navigator.serviceWorker.register("/sw.js").then(reg => {
+    const onRegistered = (reg: ServiceWorkerRegistration) => {
       if (reg.waiting && navigator.serviceWorker.controller)
         setWaiting(reg.waiting);
       reg.addEventListener("updatefound", () => {
@@ -44,7 +44,11 @@ export function PwaProvider() {
             setWaiting(next);
         });
       });
-    });
+    };
+    // A browser that blocks site data refuses the worker; the app then runs without offline support.
+    void navigator.serviceWorker
+      .register("/sw.js")
+      .then(onRegistered, () => undefined);
   }, []);
 
   const userId = session.data?.user.id;

@@ -171,7 +171,7 @@ export function QuickAdd({
             aria-label="Quick add expense"
             onClick={e => e.stopPropagation()}
             onSubmit={e => void save(e, false)}
-            className="flex w-full flex-col gap-3 rounded-t-2xl bg-background p-4 pb-8 md:max-w-md md:rounded-2xl"
+            className="flex w-full flex-col gap-3 rounded-t-2xl border border-border bg-background p-4 pb-8 md:max-w-md md:rounded-2xl"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">Add expense</h2>
@@ -221,7 +221,7 @@ export function QuickAdd({
             </Field>
             <ErrorText>{error}</ErrorText>
             {saved ? (
-              <p role="status" className="text-sm text-green-700">
+              <p role="status" className="text-sm text-success">
                 Saved. Add another.
               </p>
             ) : null}

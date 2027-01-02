@@ -24,8 +24,8 @@ import {
 } from "@kash/contract";
 
 const RESULT_TONE: Record<LedgerResult, string> = {
-  surplus: "text-emerald-700",
-  deficit: "text-red-700",
+  surplus: "text-success",
+  deficit: "text-danger",
   even: "text-muted-foreground",
 };
 import { COLORS, daysInRange, formatValue } from "./format";
@@ -209,6 +209,7 @@ export function BarRenderer(p: RendererProps) {
 
 export function LineRenderer(p: RendererProps) {
   const fmt = money(p);
+  const showCompare = p.spec.display.showCompare && p.result.compare;
   const data = p.result.series.map((s, i) => ({
     label: s.label,
     value: s.value,
@@ -232,7 +233,7 @@ export function LineRenderer(p: RendererProps) {
               stroke={COLORS[0]}
               dot={false}
             />
-            {p.spec.display.showCompare && p.result.compare ? (
+            {showCompare ? (
               <Line
                 type="monotone"
                 dataKey="before"
@@ -241,6 +242,7 @@ export function LineRenderer(p: RendererProps) {
                 dot={false}
               />
             ) : null}
+            {showCompare || p.spec.display.showLegend ? <Legend /> : null}
           </LineChart>
         </ResponsiveContainer>
       }
@@ -304,7 +306,7 @@ export function BudgetVsActualRenderer(p: RendererProps) {
                   {s.target ? (
                     <div className="h-1 w-full rounded bg-muted" aria-hidden>
                       <div
-                        className={`h-1 rounded ${over ? "bg-red-600" : "bg-green-600"}`}
+                        className={`h-1 rounded ${over ? "bg-danger" : "bg-success"}`}
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -318,7 +320,7 @@ export function BudgetVsActualRenderer(p: RendererProps) {
                 <td className="text-right">
                   {formatValue(s.value, "cents", p.currency)}
                 </td>
-                <td className={`text-right ${over ? "text-red-600" : ""}`}>
+                <td className={`text-right ${over ? "text-danger" : ""}`}>
                   {s.remaining === undefined
                     ? ""
                     : formatValue(s.remaining, "cents", p.currency)}

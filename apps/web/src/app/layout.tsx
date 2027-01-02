@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { cookies, headers } from "next/headers";
 import { PwaProvider } from "@/components/pwa-provider";
+import { ThemeControl } from "@/components/theme-control";
+import { THEME_KEY, THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 import { APP_VERSION } from "@/server/version";
 
@@ -19,22 +22,43 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = {
-  themeColor: "#111111",
-  viewportFit: "cover",
-};
+/**
+ * A budget's not-found page is an empty Next error shell until its scripts run, with neither
+ * our CSS nor the boot script: only these meta tags. So the server names the chosen scheme
+ * from the cookie. The browser bar color belongs to the boot script (`lib/theme.ts`).
+ */
+export async function generateViewport(): Promise<Viewport> {
+  const choice = (await cookies()).get(THEME_KEY)?.value;
+  return {
+    viewportFit: "cover",
+    colorScheme:
+      choice === "light" || choice === "dark" ? choice : "light dark",
+  };
+}
 
-export default function RootLayout({
+/** The document every page renders into. */
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html lang="en">
+    // The boot script changes <html> before React sees it, and browsers hide nonces.
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }}
+        />
+      </head>
       <body>
         <PwaProvider />
         {children}
-        <footer className="mx-auto max-w-6xl p-4 pb-24 text-xs text-muted-foreground md:pb-4">
+        {/* The bottom padding keeps the theme control clear of the fixed chat and quick-add
+            buttons. */}
+        <footer className="mx-auto max-w-6xl p-4 pb-40 text-xs text-muted-foreground md:pb-16">
           Kash {APP_VERSION} ·{" "}
           <a
             className="underline"
@@ -44,6 +68,7 @@ export default function RootLayout({
           >
             Source code (AGPL-3.0)
           </a>
+          <ThemeControl />
         </footer>
       </body>
     </html>

@@ -135,9 +135,9 @@ describe("M6-U-7 renderers", () => {
         />,
       );
     expect(render(12_345)).toContain("Surplus");
-    expect(render(12_345)).toContain("text-emerald-700");
+    expect(render(12_345)).toContain("text-success");
     expect(render(-500)).toContain("Deficit");
-    expect(render(-500)).toContain("text-red-700");
+    expect(render(-500)).toContain("text-danger");
     expect(render(0)).toContain("Break-even");
     // Other measures carry no result label.
     expect(

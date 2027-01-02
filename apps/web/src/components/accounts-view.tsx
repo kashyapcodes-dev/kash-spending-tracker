@@ -259,7 +259,7 @@ export function AccountsView({ budgetId }: { budgetId: string }) {
                 <tr
                   key={a.id}
                   data-testid="account-row"
-                  className={`border-t border-border ${a.isActive ? "" : "opacity-60"}`}
+                  className={`border-t border-border ${a.isActive ? "" : "text-muted-foreground"}`}
                 >
                   <td className="py-2">
                     <span className="font-medium">{a.name}</span>
@@ -279,7 +279,7 @@ export function AccountsView({ budgetId }: { budgetId: string }) {
                     {money(a.openingBalanceCents)} on {a.openingDate}
                   </td>
                   <td
-                    className={`text-right font-semibold ${a.balanceCents < 0 ? "text-red-700" : ""}`}
+                    className={`text-right font-semibold ${a.balanceCents < 0 ? "text-danger" : ""}`}
                     data-testid={`balance-${a.name}`}
                   >
                     {money(a.balanceCents)}

@@ -296,7 +296,7 @@ export function TransactionsView({
       <ErrorText>{error}</ErrorText>
       {issues.length > 0 ? (
         <ul
-          className="list-disc pl-5 text-sm text-amber-700"
+          className="list-disc pl-5 text-sm text-warning"
           aria-label="Import issues"
         >
           {issues.map(i => (

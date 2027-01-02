@@ -48,3 +48,25 @@ export function lastResetLink(email: string): string | undefined {
     .filter(m => m.to === email);
   return mails.at(-1)?.url;
 }
+
+/** Wait until the service worker has saved this page's HTML and API reads for offline use. */
+export async function waitForOfflineCache(page: Page, paths: string[]) {
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async (wanted: string[]) => {
+          const names = await caches.keys();
+          const pages = names.find(n => n.startsWith("kash-pages-"));
+          const data = names.find(n => n.startsWith("kash-data-"));
+          if (!pages || !data) return false;
+          const pageKeys = (await (await caches.open(pages)).keys()).map(
+            r => new URL(r.url).pathname,
+          );
+          const dataKeys = (await (await caches.open(data)).keys()).length;
+          return wanted.every(p => pageKeys.includes(p)) && dataKeys > 0;
+        }, paths),
+      { timeout: 20_000 },
+    )
+    .toBe(true);
+}

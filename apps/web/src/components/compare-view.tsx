@@ -75,7 +75,7 @@ export function CompareView({ budgetId }: { budgetId: string }) {
         ))}
       </div>
       {!ok ? (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           Each period must start on or before it ends
         </p>
       ) : null}

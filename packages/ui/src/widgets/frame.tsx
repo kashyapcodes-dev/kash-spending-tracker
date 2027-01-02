@@ -38,7 +38,7 @@ export function WidgetView({ spec, slot, currency }: WidgetViewProps) {
     body = (
       <div
         role="alert"
-        className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-800"
+        className="rounded border border-danger-border bg-danger-soft p-2 text-sm text-danger"
       >
         {slot.error.message}
       </div>
@@ -63,7 +63,7 @@ export function InvalidWidget({ message }: { message: string }) {
   return (
     <section
       role="alert"
-      className="h-full rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800"
+      className="h-full rounded-lg border border-danger-border bg-danger-soft p-3 text-sm text-danger"
     >
       This widget&apos;s spec is not valid: {message}
     </section>

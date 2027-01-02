@@ -14,8 +14,8 @@ const msg = (e: unknown) =>
   e instanceof Error ? e.message : "Something went wrong";
 
 const KIND = {
-  create: "text-green-700",
-  delete: "text-red-700 line-through",
+  create: "text-success",
+  delete: "text-danger line-through",
   update: "",
 } as const;
 
@@ -205,7 +205,7 @@ export function ProposalCard({
         </p>
       ) : null}
       {proposal.status === "failed" ? (
-        <p className="text-red-600">
+        <p className="text-danger">
           Nothing was applied:{" "}
           {String(
             (proposal.result as { reason?: string } | null)?.reason ??

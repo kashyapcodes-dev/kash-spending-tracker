@@ -163,7 +163,7 @@ export function ReviewView({ budgetId }: { budgetId: string }) {
                 key={s.id}
                 data-testid="staged-row"
                 className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2 ${
-                  s.pendingAtBank ? "opacity-50" : ""
+                  s.pendingAtBank ? "text-muted-foreground" : ""
                 }`}
               >
                 {canWrite ? (
@@ -211,7 +211,7 @@ export function ReviewView({ budgetId }: { budgetId: string }) {
                 {s.suggestedTransferAccountId ? (
                   <span
                     data-testid="transfer-note"
-                    className="flex basis-full flex-wrap items-center gap-2 text-xs text-sky-700"
+                    className="flex basis-full flex-wrap items-center gap-2 text-xs text-info"
                   >
                     Looks like a transfer {s.type === "expense" ? "to" : "from"}{" "}
                     {accountName(s.suggestedTransferAccountId)}. Recording it as
@@ -240,7 +240,7 @@ export function ReviewView({ budgetId }: { budgetId: string }) {
                 {s.duplicateConfidence && !s.duplicateOf ? (
                   <span
                     data-testid="duplicate-note"
-                    className="basis-full text-xs text-amber-700"
+                    className="basis-full text-xs text-warning"
                   >
                     Possible duplicate of another row in the queue.
                   </span>
@@ -248,7 +248,7 @@ export function ReviewView({ budgetId }: { budgetId: string }) {
                 {s.duplicateConfidence && s.duplicateOf ? (
                   <span
                     data-testid="duplicate-note"
-                    className="basis-full text-xs text-amber-700"
+                    className="basis-full text-xs text-warning"
                   >
                     {s.duplicateConfidence === "exact"
                       ? "Duplicate"
