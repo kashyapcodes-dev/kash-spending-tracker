@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { DATA_CHANGED, useOnline } from "@/lib/pwa";
 
@@ -21,14 +21,23 @@ export function useBudget(budgetId: string) {
   };
 }
 
-/** Load something async whenever `deps` change, with a manual reload. */
+/**
+ * Load something async whenever `deps` change, with a manual reload. Only the latest request
+ * counts: an older one that answers late is dropped.
+ */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<string>();
+  const latest = useRef(0);
   const run = useCallback(() => {
+    const call = ++latest.current;
+    const current = () => call === latest.current;
     setError(undefined);
-    load().then(setData, (e: unknown) =>
-      setError(e instanceof Error ? e.message : "Failed to load"),
+    load().then(
+      result => current() && setData(result),
+      (e: unknown) =>
+        current() &&
+        setError(e instanceof Error ? e.message : "Failed to load"),
     );
   }, deps);
   useEffect(run, [run]);

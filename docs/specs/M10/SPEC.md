@@ -153,6 +153,7 @@ Decisions made while building, recorded here so the spec stays true (ADR-0015 ha
 | M10-API-1 to API-4 | `apps/web/test/ledger.test.ts`                                                                                                    |
 | M10-DB-1, DB-2     | `packages/db/src/ledger.test.ts`; composite keys also in `packages/db/src/security.test.ts` (M9-D-1 list)                         |
 | M10-E-1, E-2       | `apps/web/e2e/ledger.spec.ts`                                                                                                     |
+| Issue 21           | `apps/web/e2e/funds.spec.ts` (a fund over a year, statements to transfers), `apps/web/e2e/refunds.spec.ts`                        |
 
 ## Demo end state
 
