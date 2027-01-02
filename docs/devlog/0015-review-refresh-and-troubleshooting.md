@@ -36,6 +36,8 @@ The new SQL: all tables owned by `kash_migrator` and readable and writable by `k
 
 The two rollback messages and their fixes under the SQL were reproduced on a throwaway Postgres 17 cluster.
 
+The second review passed with all checks and 79 end-to-end tests, and the import spec passed 25 repeated runs.
+
 ## Next
 
-Review. Startup detection of missing roles (optional in issue 31) was not built.
+Startup detection of missing roles (optional in issue 31) was not built. Left from review as minor: the nav Review badge does not update when rows arrive by polling; a row already shown can still gain a transfer note or be dropped by a poll; with a queue longer than one page, older rows loaded after accepting are held and labelled new; the SQL notes do not say that the revoke also affects custom roles.
