@@ -17,6 +17,8 @@ The agent was asked to reproduce the flake, fix its root cause (preferring what 
 
 Delaying the sync job by 8 s reproduced the flake: Review loaded once and never saw rows staged afterwards. The page now rechecks the queue every 5 s while visible.
 
+For issue 31, the existing adopt-roles SQL was run on a throwaway Postgres 17 set up like a pre-roles volume. It failed: `REASSIGN OWNED` is refused for the bootstrap account, `pgboss` already existed, and `kash_app` got no table rights because migration 0005 does not run twice. The section was rewritten and re-run on the same setup, and two troubleshooting entries were added.
+
 ## Decisions
 
 Poll on the client rather than push or track sync status: one small read per 5 s per visible Review tab, and it also covers scheduled syncs and imports from another tab. No ADR.
@@ -25,3 +27,11 @@ Poll on the client rather than push or track sync status: one small read per 5 s
 
 - Repeat runs still failed after the UI fix. The app's fake bank scripted its rows into a queue consumed once per server process, so any repeat or CI retry synced nothing. It now answers every first sync.
 - A temporary delay injected for reproduction was left in place and injected a second time, which produced 16 s jobs and five false failures. Found by noticing the job duration in `pgboss.job`.
+
+## Verification
+
+The new SQL: all tables owned by `kash_migrator` and readable and writable by `kash_app`, pg-boss starts as `kash_jobs`, a later schema change applies as `kash_migrator`. Not verified: the `docker compose` commands themselves (no Docker in this session), and the older-image diagnosis behind the `permission denied for database kash` entry, which comes from the issue.
+
+## Next
+
+Review. Startup detection of missing roles (optional in issue 31) was not built.
