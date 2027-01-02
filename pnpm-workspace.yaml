@@ -7,7 +7,7 @@ catalog:
   "@types/node": ^22.15.31
   "@vitest/coverage-istanbul": ^3.2.7
   eslint: ^9.23.0
-  prettier: ^3.6.2
+  prettier: ^3.10.3
   typescript: ~5.8.3
   vitest: ^3.2.7
   zod: ^4.1.0
