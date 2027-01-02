@@ -41,24 +41,31 @@ A budget behaves as a ledger. Money in and out is accounted for across accounts 
 
 ## API endpoints
 
-| Method | Path                                                     | Purpose                                                                                             | Authz rule                                      |
-| ------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| GET    | `/api/v1/budgets/{budgetId}/accounts`                    | List accounts with current balance                                                                  | Viewer or above; non-member `404`               |
-| POST   | `/api/v1/budgets/{budgetId}/accounts`                    | Create account                                                                                      | Editor or above; viewer `403`; non-member `404` |
-| PATCH  | `/api/v1/budgets/{budgetId}/accounts/{id}`               | Rename, deactivate, set opening balance, set default                                                | Editor or above; foreign ID `404`               |
-| DELETE | `/api/v1/budgets/{budgetId}/accounts/{id}`               | Delete an account with no transactions and not the default                                          | Owner; lower role `403`; non-member `404`       |
-| GET    | `/api/v1/budgets/{budgetId}/reports/ledger`              | Income and expense by category, net, result, balances for a range                                   | Viewer or above; non-member `404`               |
-| POST   | `/api/v1/budgets/{budgetId}/transactions`                | Changed: accepts `accountId`, type `transfer` with `toAccountId`                                    | Editor or above; foreign account in body `422`  |
-| GET    | `/api/v1/budgets/{budgetId}/transactions`                | Changed: `accountId` filter                                                                         | Viewer or above; non-member `404`               |
-| POST   | `/api/v1/budgets/{budgetId}/categories`                  | Changed: requires `kind`                                                                            | Editor or above                                 |
-| GET    | `/api/v1/budgets/{budgetId}/categories`                  | Changed: `kind` filter                                                                              | Viewer or above                                 |
-| PATCH  | `/api/v1/budgets/{budgetId}/transactions/{id}`           | Changed: `accountId`, `toAccountId`; type change clears what no longer fits                         | Editor or above; foreign account in body `422`  |
-| POST   | `/api/v1/budgets/{budgetId}/imports/csv/stage`           | Changed: optional multipart field `accountId`                                                       | Editor or above; foreign account `422`          |
-| GET    | `/api/v1/budgets/{budgetId}/staged-transactions`         | Changed: `accountId` filter; rows carry `accountId`, `suggestedTransferAccountId`, `transferPairId` | Viewer or above                                 |
-| PATCH  | `/api/v1/budgets/{budgetId}/staged-transactions/{id}`    | Changed: `accountId`                                                                                | Editor or above; foreign account `422`          |
-| POST   | `/api/v1/budgets/{budgetId}/staged-transactions/accept`  | Changed: per item `transferAccountId`                                                               | Editor or above; foreign account `422`          |
-| PATCH  | `/api/v1/budgets/{budgetId}/bank-connections/{id}`       | Changed: `accounts[].accountId` relinks a bank account                                              | Owner; foreign account `422`                    |
-| GET    | `/api/v1/budgets/{budgetId}/reports/summary`, `/compare` | Changed: totals carry `result`; transfers excluded                                                  | Viewer or above                                 |
+| Method | Path                                                    | Purpose                                                                                             | Authz rule                                      |
+| ------ | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| GET    | `/api/v1/budgets/{budgetId}/accounts`                   | List accounts with current balance                                                                  | Viewer or above; non-member `404`               |
+| POST   | `/api/v1/budgets/{budgetId}/accounts`                   | Create account                                                                                      | Editor or above; viewer `403`; non-member `404` |
+| PATCH  | `/api/v1/budgets/{budgetId}/accounts/{id}`              | Rename, deactivate, set opening balance, set default                                                | Editor or above; foreign ID `404`               |
+| DELETE | `/api/v1/budgets/{budgetId}/accounts/{id}`              | Delete an account with no transactions and not the default                                          | Owner; lower role `403`; non-member `404`       |
+| GET    | `/api/v1/budgets/{budgetId}/reports/ledger`             | Income and expense by category, net, result, balances for a range                                   | Viewer or above; non-member `404`               |
+| POST   | `/api/v1/budgets/{budgetId}/transactions`               | Changed: accepts `accountId`, type `transfer` with `toAccountId`                                    | Editor or above; foreign account in body `422`  |
+| GET    | `/api/v1/budgets/{budgetId}/transactions`               | Changed: `accountId` filter                                                                         | Viewer or above; non-member `404`               |
+| POST   | `/api/v1/budgets/{budgetId}/categories`                 | Changed: requires `kind`                                                                            | Editor or above                                 |
+| GET    | `/api/v1/budgets/{budgetId}/categories`                 | Changed: `kind` filter                                                                              | Viewer or above                                 |
+| PATCH  | `/api/v1/budgets/{budgetId}/transactions/{id}`          | Changed: `accountId`, `toAccountId`; type change clears what no longer fits                         | Editor or above; foreign account in body `422`  |
+| POST   | `/api/v1/budgets/{budgetId}/imports/csv/stage`          | Changed: optional multipart field `accountId`                                                       | Editor or above; foreign account `422`          |
+| GET    | `/api/v1/budgets/{budgetId}/staged-transactions`        | Changed: `accountId` filter; rows carry `accountId`, `suggestedTransferAccountId`, `transferPairId` | Viewer or above                                 |
+| PATCH  | `/api/v1/budgets/{budgetId}/staged-transactions/{id}`   | Changed: `accountId`                                                                                | Editor or above; foreign account `422`          |
+| POST   | `/api/v1/budgets/{budgetId}/staged-transactions/accept` | Changed: per item `transferAccountId`                                                               | Editor or above; foreign account `422`          |
+| PATCH  | `/api/v1/budgets/{budgetId}/bank-connections/{id}`      | Changed: `accounts[].accountId` relinks a bank account                                              | Owner; foreign account `422`                    |
+| PATCH  | `/api/v1/budgets/{budgetId}/categories/{id}`            | Changed (issue 21): `fund` links or unlinks the account that pays for the category                  | Editor or above; foreign account in body `422`  |
+
+### Fund link (issue 21, [ADR-0019](../../adr/0019-savings-funds-and-refunds.md))
+
+An expense category can be linked to the savings, checking or cash account that pays for it: `fund: { accountId, startDate? }` on the category `PATCH`, `fund: null` to unlink. Category responses carry `fund: { accountId, startDate } | null`. An omitted `startDate` is the account's opening date, stored. The link is a row in `category_funds` (migration `0007`), removed with its category or account and kept when the account is deactivated.
+
+Refused with nothing changed: `422` for a credit account, an account of another budget, an inactive account (unless it is already the category's fund) or an income category; `409` for an account that already funds another category. A linked account cannot be changed to kind `credit` (`409`). The agent's proposals cannot set a fund.
+| GET | `/api/v1/budgets/{budgetId}/reports/summary`, `/compare` | Changed: totals carry `result`; transfers excluded | Viewer or above |
 
 Refusals: deleting the default account or one with transactions is `409`; deactivating the default is `409`; an inactive account takes no new rows (`422`). `isDefault` on PATCH accepts only `true` (move the default by choosing another account).
 

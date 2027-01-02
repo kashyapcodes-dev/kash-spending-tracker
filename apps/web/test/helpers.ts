@@ -246,6 +246,11 @@ export async function snapshot(budgetId: string) {
       .from(schema.accounts)
       .where(eq(schema.accounts.budgetId, budgetId))
       .orderBy(schema.accounts.id),
+    funds: await d
+      .select()
+      .from(schema.categoryFunds)
+      .where(eq(schema.categoryFunds.budgetId, budgetId))
+      .orderBy(schema.categoryFunds.categoryId),
   };
 }
 

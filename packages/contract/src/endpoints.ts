@@ -526,9 +526,11 @@ export const endpoints = [
     id: "updateCategory",
     method: "patch",
     path: "/api/v1/budgets/{budgetId}/categories/{categoryId}",
-    summary: "Update name or active flag",
+    summary:
+      "Update name, active flag or fund account (422 account or category not allowed, 409 account already funds another category)",
     access: "editor",
-    authzNote: "Editor; category must belong to the budget.",
+    authzNote:
+      "Editor; category must belong to the budget; foreign fund account is 422.",
     params: categoryParams,
     body: updateCategoryBody,
     childParam: "categoryId",

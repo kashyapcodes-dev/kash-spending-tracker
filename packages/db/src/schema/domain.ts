@@ -146,6 +146,32 @@ export const accounts = pgTable(
   ],
 );
 
+// ADR-0019: which account pays for an expense category. Fund figures are computed on read, so only
+// the link is stored. One account per category (primary key) and one category per account.
+export const categoryFunds = pgTable(
+  "category_funds",
+  {
+    categoryId: uuid("category_id").primaryKey(),
+    budgetId: uuid("budget_id").notNull(),
+    accountId: uuid("account_id").notNull(),
+    /** Rows dated before this do not count toward the fund. */
+    startDate: date("start_date", { mode: "string" }).notNull(),
+  },
+  t => [
+    unique("category_funds_budget_account_uq").on(t.budgetId, t.accountId),
+    foreignKey({
+      name: "category_funds_category_budget_fk",
+      columns: [t.budgetId, t.categoryId],
+      foreignColumns: [categories.budgetId, categories.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "category_funds_account_budget_fk",
+      columns: [t.budgetId, t.accountId],
+      foreignColumns: [accounts.budgetId, accounts.id],
+    }).onDelete("cascade"),
+  ],
+);
+
 // ADR-0002: one table, positive integer cents, calendar dates.
 export const txSource = pgEnum("transaction_source", [
   "manual",

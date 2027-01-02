@@ -1,8 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
 import { schema, type Database } from "@kash/db";
-import type { Category } from "@kash/contract";
+import type { Category, UpdateCategoryBody } from "@kash/contract";
 import { requireBudgetRole, type BudgetContext, type Actor } from "../authz";
 import { notFound } from "../errors";
+import { setCategoryFund } from "./funds";
 import { duplicate, iso, isUniqueViolation } from "./util";
 
 const categoryColumns = {
@@ -13,9 +14,15 @@ const categoryColumns = {
   createdAt: schema.categories.createdAt,
   updatedAt: schema.categories.updatedAt,
   transactionCount: sql<number>`count(${schema.transactions.id})::int`,
+  fundAccountId: schema.categoryFunds.accountId,
+  fundStartDate: schema.categoryFunds.startDate,
 };
 
-const toCategory = (r: {
+const toCategory = ({
+  fundAccountId,
+  fundStartDate,
+  ...r
+}: {
   id: string;
   name: string;
   kind: "income" | "expense";
@@ -23,8 +30,14 @@ const toCategory = (r: {
   createdAt: Date;
   updatedAt: Date;
   transactionCount: number;
+  fundAccountId: string | null;
+  fundStartDate: string | null;
 }): Category => ({
   ...r,
+  fund:
+    fundAccountId && fundStartDate
+      ? { accountId: fundAccountId, startDate: fundStartDate }
+      : null,
   createdAt: iso(r.createdAt),
   updatedAt: iso(r.updatedAt),
 });
@@ -41,13 +54,17 @@ async function loadCategory(
       schema.transactions,
       eq(schema.transactions.categoryId, schema.categories.id),
     )
+    .leftJoin(
+      schema.categoryFunds,
+      eq(schema.categoryFunds.categoryId, schema.categories.id),
+    )
     .where(
       and(
         eq(schema.categories.id, categoryId),
         eq(schema.categories.budgetId, ctx.budgetId),
       ),
     )
-    .groupBy(schema.categories.id);
+    .groupBy(schema.categories.id, schema.categoryFunds.categoryId);
   if (!row) throw notFound("Category");
   return toCategory(row);
 }
@@ -70,6 +87,10 @@ export function categoryService(db: Database) {
           schema.transactions,
           eq(schema.transactions.categoryId, schema.categories.id),
         )
+        .leftJoin(
+          schema.categoryFunds,
+          eq(schema.categoryFunds.categoryId, schema.categories.id),
+        )
         .where(
           and(
             eq(schema.categories.budgetId, ctx.budgetId),
@@ -81,7 +102,7 @@ export function categoryService(db: Database) {
               : eq(schema.categories.kind, query.kind),
           ),
         )
-        .groupBy(schema.categories.id)
+        .groupBy(schema.categories.id, schema.categoryFunds.categoryId)
         .orderBy(schema.categories.kind, sql`lower(${schema.categories.name})`);
       return rows.map(toCategory);
     },
@@ -105,32 +126,41 @@ export function categoryService(db: Database) {
       }
     },
 
+    /** All or nothing: a refused fund link also leaves the name and active flag unchanged. */
     async update(
       actor: Actor,
       budgetId: string,
       categoryId: string,
-      body: { name?: string | undefined; isActive?: boolean | undefined },
+      body: UpdateCategoryBody,
     ): Promise<Category> {
-      const ctx = await requireBudgetRole(db, actor, budgetId, "editor");
-      await loadCategory(ctx, categoryId);
+      await requireBudgetRole(db, actor, budgetId, "editor");
       try {
-        await ctx.db
-          .update(schema.categories)
-          .set({
-            ...(body.name !== undefined && { name: body.name }),
-            ...(body.isActive !== undefined && { isActive: body.isActive }),
-          })
-          .where(
-            and(
-              eq(schema.categories.id, categoryId),
-              eq(schema.categories.budgetId, ctx.budgetId),
-            ),
-          );
+        return await db.transaction(async tx => {
+          const ctx = await requireBudgetRole(tx, actor, budgetId, "editor");
+          const category = await loadCategory(ctx, categoryId);
+          if (body.name !== undefined || body.isActive !== undefined)
+            await tx
+              .update(schema.categories)
+              .set({
+                ...(body.name !== undefined && { name: body.name }),
+                ...(body.isActive !== undefined && {
+                  isActive: body.isActive,
+                }),
+              })
+              .where(
+                and(
+                  eq(schema.categories.id, categoryId),
+                  eq(schema.categories.budgetId, ctx.budgetId),
+                ),
+              );
+          if (body.fund !== undefined)
+            await setCategoryFund(ctx, category, body.fund);
+          return loadCategory(ctx, categoryId);
+        });
       } catch (e) {
         if (isUniqueViolation(e)) return duplicate("A category with that name");
         throw e;
       }
-      return loadCategory(ctx, categoryId);
     },
 
     /** Transactions in the category become uncategorised (`on delete set null`). */
